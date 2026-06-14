@@ -28,7 +28,7 @@
         "backend": {
             "s3": {
                 "bucket": "ivieleague-deployment-states",
-                "encrypt": true,
+                "encrypt": false,
                 "region": "us-west-2",
                 "key": "open-ticketer"
             }

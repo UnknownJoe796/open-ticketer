@@ -12,7 +12,7 @@
             }
         },
         "aws_caller_identity": {
-            "current": {}
+            "lambda_current": {}
         }
     },
     "resource": {
@@ -92,7 +92,7 @@
                 "function_name": "${aws_lambda_alias.main.function_name}",
                 "qualifier": "${aws_lambda_alias.main.name}",
                 "action": "lambda:InvokeFunction",
-                "source_arn": "arn:aws:events:us-west-2:${data.aws_caller_identity.current.account_id}:rule/open-ticketer*"
+                "source_arn": "arn:aws:events:us-west-2:${data.aws_caller_identity.lambda_current.account_id}:rule/open-ticketer*"
             }
         },
         "aws_iam_policy": {

@@ -40,6 +40,7 @@ object IvieleagueEnv : TerraformAwsServerlessDomainBuilder<Server>(Server) {
     override val timeout: Duration = 5.minutes
 
     override val storageBucket = "ivieleague-deployment-states"
+    override val storageEncryptionEnabled: Boolean  = false
     override val storageBucketPath: String
         get() = super.storageBucketPath
     override val debug = true
@@ -89,4 +90,8 @@ object IvieleagueEnvEdit {
 object IvieleagueEnvPrepare {
     @JvmStatic
     fun main(vararg args: String): Unit = IvieleagueEnv.prepareTerraform().let(::println)
+}
+object IvieleagueEnvFix {
+    @JvmStatic
+    fun main(vararg args: String): Unit = IvieleagueEnv.terraform("init", "--reconfigure")
 }

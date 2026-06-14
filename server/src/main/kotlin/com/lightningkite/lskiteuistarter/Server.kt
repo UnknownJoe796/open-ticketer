@@ -92,6 +92,7 @@ object Server : ServerBuilder() {
     val redemptions = path.path("redemptions") module TicketRedemptionEndpoints
     val stripeWebhook = path.path("webhooks").path("stripe") module StripeWebhookEndpoint
     val checkoutBridge = path.path("buy") module CheckoutBridgeEndpoint  // by Claude
+    val surveys = path.path("surveys") module EventSurveyEndpoints
     val scanner = path module TicketScannerEndpoint
     val stripeSyncTask = path module StripeSyncTask
 

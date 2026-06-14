@@ -149,6 +149,19 @@ data class Purchase(
 
 @Serializable
 @GenerateDataClassPaths
+data class EventSurveyResponse(
+    override val _id: Uuid = Uuid.random(),
+    @Index @References(EventWithTickets::class) val eventId: String,
+    val metExpectations: Boolean,
+    val topReasons: Set<String>,
+    val likedMost: String,
+    val wouldImprove: String,
+    val likelyToReturn: Boolean,
+    val submittedAt: Instant = Clock.System.now(),
+) : HasId<Uuid>
+
+@Serializable
+@GenerateDataClassPaths
 data class TicketRedemption(
     override val _id: Uuid = Uuid.random(),
     @Index @References(EventWithTickets::class) val eventId: String,
