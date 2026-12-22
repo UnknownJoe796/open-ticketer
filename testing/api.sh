@@ -13,7 +13,7 @@
 #   API_TOKEN - Override the token (default: read from .admin-token)
 #   VERBOSE   - Set to 1 for verbose curl output
 
-set -e
+set -eo pipefail
 
 # Initialize paths
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

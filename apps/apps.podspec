@@ -1,14 +1,14 @@
 Pod::Spec.new do |spec|
     spec.name                     = 'apps'
     spec.version                  = '1.0'
-    spec.homepage                 = 'Link to a Kotlin/Native module homepage'
+    spec.homepage                 = 'https://ticketer.ivieleague.com'
     spec.source                   = { :http=> ''}
     spec.authors                  = ''
     spec.license                  = ''
-    spec.summary                  = 'Some description for a Kotlin/Native module'
+    spec.summary                  = 'Open Ticketer'
     spec.vendored_frameworks      = 'build/cocoapods/framework/apps.framework'
     spec.libraries                = 'c++'
-    spec.ios.deployment_target    = '14.0'
+    spec.ios.deployment_target    = '15.0'
     if !Dir.exist?('build/cocoapods/framework/apps.framework') || Dir.empty?('build/cocoapods/framework/apps.framework')
         raise "
         Kotlin framework 'apps' doesn't exist yet, so a proper Xcode project can't be generated.
