@@ -39,6 +39,7 @@ object UserEndpoints : ServerBuilder() {
                 read = admin or self,
                 update = admin or self,
                 updateRestrictions = updateRestrictions {
+                    it.email.requires(admin) // People sign in by proving their email.
                     it.role.requires(admin) { it.inside(allowedRoles) }
                 },
                 delete = admin or self,

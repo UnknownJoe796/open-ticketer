@@ -7,6 +7,7 @@ import com.lightningkite.lightningserver.typed.test
 import com.lightningkite.lskiteuistarter.data.AddMemberInput
 import com.lightningkite.lskiteuistarter.data.SubmitSurveyInput
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
+import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -130,16 +131,20 @@ class PermissionsTest {
     }
 
     @Test
-    fun peopleManageThemselvesButNotTheirRole() = scenario {
+    fun peopleManageThemselvesButNotTheirRoleOrEmail() = scenario {
         assertEquals(listOf(stranger._id), Server.users.rest.query.test(auth(stranger), Query()).map { it._id })
         Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.name assign "Not So Strange" })
         refusedOrIgnored { Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.role assign UserRole.Admin }) }
+        refusedOrIgnored { Server.users.rest.modify.test(stranger._id, auth(stranger), Modification { it.email assign "new@example.com".toEmailAddress() }) }
         refusedOrIgnored { Server.users.rest.modify.test(scanner._id, auth(stranger), modification { it.name assign "Hacked" }) }
+        Server.users.rest.modify.test(scanner._id, auth(systemAdmin), Modification { it.email assign "sam@example.com".toEmailAddress() })
 
         val users = all(Server.users.info).associateBy { it._id }
         assertEquals("Not So Strange", users.getValue(stranger._id).name)
         assertEquals(UserRole.User, users.getValue(stranger._id).role)
+        assertEquals("stranger@example.com".toEmailAddress(), users.getValue(stranger._id).email)
         assertEquals("Sam Scanner", users.getValue(scanner._id).name)
+        assertEquals("sam@example.com".toEmailAddress(), users.getValue(scanner._id).email)
     }
 
     @Test
