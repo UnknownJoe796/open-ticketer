@@ -26,7 +26,6 @@ data class SetStripeKeyInput(
 data class StripeConfigPublic(
     val _id: Uuid,
     val organizationId: Uuid,
-    val webhookSecret: String,
     val lastSyncedAt: Instant? = null,
     val created: Instant
 )

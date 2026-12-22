@@ -85,7 +85,6 @@ object StripeConfigEndpoints : ServerBuilder() {
                 StripeConfigPublic(
                     _id = existing._id,
                     organizationId = existing.organizationId,
-                    webhookSecret = input.webhookSecret,
                     lastSyncedAt = existing.lastSyncedAt,
                     created = existing.created
                 )
@@ -100,7 +99,6 @@ object StripeConfigEndpoints : ServerBuilder() {
                 StripeConfigPublic(
                     _id = config._id,
                     organizationId = config.organizationId,
-                    webhookSecret = config.webhookSecret,
                     lastSyncedAt = config.lastSyncedAt,
                     created = config.created
                 )
@@ -130,7 +128,6 @@ object StripeConfigEndpoints : ServerBuilder() {
             StripeConfigPublic(
                 _id = config._id,
                 organizationId = config.organizationId,
-                webhookSecret = config.webhookSecret,
                 lastSyncedAt = config.lastSyncedAt,
                 created = config.created
             )

@@ -85,6 +85,14 @@ class PermissionsTest {
     }
 
     @Test
+    fun membersSeeWhetherStripeIsConnected() = scenario {
+        val seen = Server.stripeConfig.getPublicConfig.test(auth(scanner), org._id)
+        assertEquals(org._id, seen.organizationId)
+        for (value in listOf(webhookSecret, apiKey)) assertFalse(value in seen.toString())
+        assertRefused { Server.stripeConfig.getPublicConfig.test(auth(stranger), org._id) }
+    }
+
+    @Test
     fun orgAdminsAddMembers() = scenario {
         val input = AddMemberInput(org._id, "stranger@example.com", OrgRole.Scanner)
         assertRefused { Server.memberships.addMember.test(auth(scanner), input) }
