@@ -75,6 +75,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                             onBarcode(setOf(BarcodeFormat.QR_CODE)) { results ->
                                 val rawValue = results.firstOrNull()?.rawValue ?: return@onBarcode
                                 if (isLoading.value) return@onBarcode
+                                if (scanResult.value != null) return@onBarcode // the hidden camera keeps scanning
                                 if (rawValue == lastScannedValue.value) return@onBarcode
                                 verifyQR(rawValue)
                             }
