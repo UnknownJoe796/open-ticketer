@@ -1,0 +1,1 @@
+[{"_id":"prod_ball","organizationId":"00000000-0000-0001-0000-000000000001","name":"Spring Ball","description":"Dancing","dateTime":"2026-05-01T19:30","location":{"name":"Town Hall","line1":"1 Main St","city":"Logan","state":"UT","zip":"84321"},"image":"http://localhost:8080/files/ball.png","ticketLimit":200,"taxRateId":"txr_1","soldOutUrl":"https://ball.example.com/sold-out"}]
