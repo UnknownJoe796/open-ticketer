@@ -27,9 +27,7 @@ private const val eventFilename = "event.png"
  * Updates the purchase record to mark the email as sent and store the QR data.
  */
 context(runtime: ServerRuntime)
-suspend fun generateAndSendTicket(purchase: Purchase): Boolean {
-    if (purchase.emailSent) return false
-
+suspend fun generateAndSendTicket(purchase: Purchase) {
     val event = Server.events.info.table().get(purchase.eventId)
     val eventName = event?.name ?: "Unknown Event"
 
@@ -64,7 +62,6 @@ suspend fun generateAndSendTicket(purchase: Purchase): Boolean {
         Purchase._id eq purchase._id,
         purchase.copy(emailSent = true, qrCodeData = qrData)
     )
-    return true
 }
 
 fun HTML.ticketEmailHtml(

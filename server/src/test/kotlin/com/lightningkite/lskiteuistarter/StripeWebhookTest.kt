@@ -157,4 +157,17 @@ class StripeWebhookTest {
         syncStripe()
         assertEquals(listOf("cs_good"), all(Server.purchases.info).map { it.stripeCheckoutSessionId })
     }
+
+    @Test
+    fun ticketsCanBeSentAgain() = scenario {
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_single", 2))))
+        val purchase = all(Server.purchases.info).single()
+
+        Server.purchases.resendTicket.test(purchase._id, auth(orgAdmin), Unit)
+        assertEquals(2, emails.size)
+        assertEquals(emails[0].subject, emails[1].subject)
+
+        assertFails { Server.purchases.resendTicket.test(purchase._id, auth(stranger), Unit) }
+        assertEquals(2, emails.size)
+    }
 }

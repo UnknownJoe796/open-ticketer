@@ -1,6 +1,7 @@
 // by Claude - Purchase endpoints with email triggering via signals
 package com.lightningkite.lskiteuistarter.data
 
+import com.lightningkite.lightningserver.ForbiddenException
 import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
@@ -53,9 +54,8 @@ object PurchaseEndpoints : ServerBuilder() {
         // Critical: Use signals to trigger email sending when purchase is created
         signals = {
             it.postCreate { purchase ->
-                // Send ticket email automatically when purchase is created
                 try {
-                    generateAndSendTicket(purchase)
+                    if (!purchase.emailSent) generateAndSendTicket(purchase)
                 } catch (e: Exception) {
                     // Log error but don't fail the purchase creation
                     println("Failed to send ticket email for purchase ${purchase._id}: ${e.message}")
@@ -72,8 +72,13 @@ object PurchaseEndpoints : ServerBuilder() {
         auth = UserAuth.require(),
         implementation = { _: Unit ->
             val purchase = info.table(this).get(route.arg1) ?: throw NotFoundException()
+            val isMember = Server.memberships.info.table().findOne(
+                (OrganizationMembership.organizationId eq purchase.organizationId) and (OrganizationMembership.userId eq auth.id)
+            ) != null
+            if (!isMember && auth.userRole() < UserRole.Admin) {
+                throw ForbiddenException("Only the organization's members can resend its tickets")
+            }
             generateAndSendTicket(purchase)
-            Unit
         }
     )
 
@@ -86,10 +91,9 @@ object PurchaseEndpoints : ServerBuilder() {
                 condition = Purchase.emailSent.eq(false)
             ).collect {
                 try {
-                    if(generateAndSendTicket(it)) {
-                        sent++
-                    }
-                } catch(e: Exception) {
+                    generateAndSendTicket(it)
+                    sent++
+                } catch (e: Exception) {
                     e.printStackTrace()
                 }
             }
