@@ -1,5 +1,7 @@
 package com.lightningkite.lskiteuistarter
 
+import com.lightningkite.lightningserver.HttpStatusException
+import com.lightningkite.lightningserver.http.HttpStatus
 import com.lightningkite.lightningserver.typed.test
 import com.lightningkite.lskiteuistarter.data.AddMemberInput
 import com.lightningkite.lskiteuistarter.data.SubmitSurveyInput
@@ -9,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class PermissionsTest {
@@ -125,5 +128,16 @@ class PermissionsTest {
         )
         assertEquals(emptyList(), Server.surveys.rest.query.test(auth(orgAdmin), Query()))
         assertEquals("The band", Server.surveys.rest.query.test(auth(systemAdmin), Query()).single().likedMost)
+    }
+
+    @Test
+    fun whoeverCreatesAnOrganizationRunsIt() = scenario {
+        val created = Organization(name = "Strange Events")
+        Server.organizations.rest.insert.test(auth(stranger), created)
+
+        val membership = all(Server.memberships.info).single { it.organizationId == created._id }
+        assertEquals(stranger._id to OrgRole.Admin, membership.userId to membership.role)
+        assertEquals(listOf(created), Server.organizations.rest.query.test(auth(stranger), Query()))
+        Server.events.rest.insert.test(auth(stranger), EventWithTickets("prod_strange", created._id, "Strange Night"))
     }
 }

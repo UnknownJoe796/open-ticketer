@@ -40,6 +40,13 @@ object OrganizationEndpoints : ServerBuilder() {
                 update = systemAdmin,
                 delete = systemAdmin,
             )
+        },
+        postPermissionsForUser = { table ->
+            table.postCreate { created ->
+                Server.memberships.info.table().insertOne(
+                    OrganizationMembership(organizationId = created._id, userId = auth.id, role = OrgRole.Admin)
+                )
+            }
         }
     )
 

@@ -219,14 +219,8 @@ class CreateOrganizationPage : Page {
                         val session = currentSession.await() ?: throw PlainTextException("Not logged in")
 
                         val org = session.organizations.insert(Organization(name = orgName))
-                        session.organizationMemberships.insert(
-                            OrganizationMembership(
-                                organizationId = org._id,
-                                userId = session.userId,
-                                role = OrgRole.Admin
-                            )
-                        )
-
+                        // The server made us its admin.
+                        session.organizationMemberships.invalidateAll()
                         context.pageNavigator.navigate(OrganizationDetailsPage(org._id))
                     }
                 }
@@ -283,13 +277,14 @@ class AddMemberPage(val organizationId: Uuid) : Page {
 
                         val session = currentSession.await() ?: throw PlainTextException("Not logged in")
                         // Custom endpoint (not CRUD), so call the API directly.
-                        session.api.organizationMembership.addMemberToOrganization(
+                        val added = session.api.organizationMembership.addMemberToOrganization(
                             AddMemberInput(
                                 organizationId = organizationId,
                                 userEmail = userEmail,
                                 role = role.value
                             )
                         )
+                        session.organizationMemberships.localUpsert(added)
                         context.pageNavigator.goBack()
                     }
                 }
