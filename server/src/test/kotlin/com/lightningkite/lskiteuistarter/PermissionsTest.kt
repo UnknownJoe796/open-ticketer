@@ -178,6 +178,9 @@ class PermissionsTest {
                 likelyToReturn = true,
             )
         )
+        val answer = SubmitSurveyInput(event._id, true, setOf("Music"), "The band", "", true)
+        assertRefused { Server.surveys.submit.test(null, answer.copy(wouldImprove = "x".repeat(10_001))) }
+        assertRefused { Server.surveys.submit.test(null, answer.copy(topReasons = List(51) { "$it" }.toSet())) }
         assertEquals(emptyList(), Server.surveys.rest.query.test(auth(orgAdmin), Query()))
         assertEquals("The band", Server.surveys.rest.query.test(auth(systemAdmin), Query()).single().likedMost)
     }

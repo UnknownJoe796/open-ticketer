@@ -1,5 +1,6 @@
 package com.lightningkite.lskiteuistarter.data
 
+import com.lightningkite.lightningserver.BadRequestException
 import com.lightningkite.lightningserver.auth.noAuth
 import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -35,6 +36,10 @@ object EventSurveyEndpoints : ServerBuilder() {
         summary = "Submit event survey response",
         auth = noAuth,
         implementation = { input: SubmitSurveyInput ->
+            val answers = input.topReasons + input.likedMost + input.wouldImprove + input.eventId
+            if (input.topReasons.size > 50 || answers.any { it.length > 10_000 })
+                throw BadRequestException("That answer is too long. Please shorten it.")
+
             info.table().insertOne(EventSurveyResponse(
                 eventId = input.eventId,
                 metExpectations = input.metExpectations,
