@@ -11,6 +11,7 @@ import com.stripe.model.checkout.Session
 import com.stripe.param.checkout.SessionListParams
 import kotlinx.coroutines.flow.toList
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -31,6 +32,11 @@ object StripeSyncTask : ServerBuilder() {
                 var allRecorded = true
                 for (session in Session.list(params.build(), config.options()).autoPagingIterable()) {
                     if (session.status != "complete") continue
+                    if (session.paymentStatus == "unpaid") {
+                        // Bank payments can take two weeks to arrive or fail.  Keep looking until then.
+                        if (startedAt.epochSeconds - session.created < 14.days.inWholeSeconds) allRecorded = false
+                        continue
+                    }
                     try {
                         config.recordPurchase(session)
                     } catch (e: UnrecordableCheckoutException) {

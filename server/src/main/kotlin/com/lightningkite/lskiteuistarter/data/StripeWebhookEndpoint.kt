@@ -55,7 +55,8 @@ object StripeWebhookEndpoint : ServerBuilder() {
             }
 
             when (event.type) {
-                "checkout.session.completed" -> handleCheckoutSessionCompleted(event, matchedConfig)
+                "checkout.session.completed", "checkout.session.async_payment_succeeded" ->
+                    handleCheckoutSessionCompleted(event, matchedConfig)
                 else -> println("Unhandled event type: ${event.type}")
             }
 
@@ -85,6 +86,9 @@ object StripeWebhookEndpoint : ServerBuilder() {
                 null
             }
         } ?: throw IllegalArgumentException("Invalid or unsupported session object (SDK version mismatch: event=${event.apiVersion}, SDK=${Stripe.API_VERSION})")
+
+        // Bank payments take days.  Stripe sends async_payment_succeeded once the money arrives.
+        if (session.paymentStatus == "unpaid") return
 
         config.recordPurchase(session)
     }

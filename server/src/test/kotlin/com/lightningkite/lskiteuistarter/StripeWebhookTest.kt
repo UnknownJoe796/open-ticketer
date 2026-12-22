@@ -10,6 +10,7 @@ import com.lightningkite.lskiteuistarter.FakeStripe.CheckoutSession
 import com.lightningkite.lskiteuistarter.FakeStripe.LineItem
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.services.data.toEmailAddress
+import com.lightningkite.services.database.Modification
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -17,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
 class StripeWebhookTest {
@@ -60,6 +62,51 @@ class StripeWebhookTest {
         assertEquals(HttpStatus.OK, webhook(FakeStripe.event(session)).status)
         assertEquals(1, all(Server.purchases.info).size)
         assertEquals(1, emails.size)
+    }
+
+    @Test
+    fun aBankPaymentBecomesAPurchaseWhenItArrives() = scenario {
+        val pending = CheckoutSession("cs_1", listOf(LineItem("price_single", 2)), paymentStatus = "unpaid")
+        assertEquals(HttpStatus.OK, complete(pending).status)
+        assertTrue(all(Server.purchases.info).isEmpty())
+        assertTrue(emails.isEmpty())
+
+        val body = FakeStripe.event(pending.copy(paymentStatus = "paid"), type = "checkout.session.async_payment_succeeded")
+        assertEquals(HttpStatus.OK, webhook(body).status)
+        assertEquals(2, all(Server.purchases.info).single().quantity)
+        assertEquals(1, emails.size)
+    }
+
+    @Test
+    fun aFreeCheckoutIsAPurchase() = scenario {
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_free", 1)), amountTotal = 0, paymentStatus = "no_payment_required"))
+        assertEquals(1, all(Server.purchases.info).size)
+    }
+
+    @Test
+    fun syncWaitsForBankPayments() = scenario {
+        syncStripe()
+        val before = all(Server.stripeConfig.info).single().lastSyncedAt!!
+        val pending = CheckoutSession("cs_1", listOf(LineItem("price_single", 1)), paymentStatus = "unpaid")
+        stripe.sessions += pending
+        syncStripe()
+        assertTrue(all(Server.purchases.info).isEmpty())
+        assertEquals(before, all(Server.stripeConfig.info).single().lastSyncedAt)
+
+        stripe.sessions[0] = pending.copy(paymentStatus = "paid")
+        syncStripe()
+        assertEquals(1, all(Server.purchases.info).size)
+        assertTrue(all(Server.stripeConfig.info).single().lastSyncedAt!! > before)
+    }
+
+    @Test
+    fun syncStopsWaitingForABankPaymentAfterTwoWeeks() = scenario {
+        val config = all(Server.stripeConfig.info).single()
+        val monthAgo = Clock.System.now() - 30.days
+        Server.stripeConfig.rest.modify.test(config._id, auth(systemAdmin), Modification { it.lastSyncedAt assign monthAgo })
+        stripe.sessions += CheckoutSession("cs_1", listOf(LineItem("price_single", 1)), paymentStatus = "unpaid", created = (Clock.System.now() - 15.days).epochSeconds)
+        syncStripe()
+        assertTrue(all(Server.stripeConfig.info).single().lastSyncedAt!! > monthAgo)
     }
 
     @Test

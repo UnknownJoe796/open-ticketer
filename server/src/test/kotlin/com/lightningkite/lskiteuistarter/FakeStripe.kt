@@ -37,12 +37,13 @@ class FakeStripe : HttpClient() {
         val created: Long = System.currentTimeMillis() / 1000,
         val heardAboutUsFrom: String? = null,
         val paymentIntent: String? = null,
+        val paymentStatus: String = if (status == "complete") "paid" else "unpaid",
     ) {
         fun json() = buildJsonObject {
             put("id", id)
             put("object", "checkout.session")
             put("status", status)
-            put("payment_status", if (status == "complete") "paid" else "unpaid")
+            put("payment_status", paymentStatus)
             put("amount_total", amountTotal)
             put("currency", "usd")
             put("created", created)
