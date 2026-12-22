@@ -3,6 +3,7 @@ package com.lightningkite.lskiteuistarter.tasks
 import com.lightningkite.lightningserver.definition.ScheduledTask
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
 import com.lightningkite.lskiteuistarter.*
+import com.lightningkite.lskiteuistarter.data.UnrecordableCheckoutException
 import com.lightningkite.lskiteuistarter.data.options
 import com.lightningkite.lskiteuistarter.data.recordPurchase
 import com.lightningkite.services.database.*
@@ -32,6 +33,8 @@ object StripeSyncTask : ServerBuilder() {
                     if (session.status != "complete") continue
                     try {
                         config.recordPurchase(session)
+                    } catch (e: UnrecordableCheckoutException) {
+                        println("Skipping a checkout for organization ${config.organizationId}: ${e.message}")
                     } catch (e: Exception) {
                         allRecorded = false
                         println("Could not record session ${session.id} for organization ${config.organizationId}: ${e.message}")

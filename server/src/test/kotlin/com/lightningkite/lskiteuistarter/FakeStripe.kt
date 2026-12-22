@@ -16,6 +16,9 @@ class FakeStripe : HttpClient() {
     val sessions = mutableListOf<CheckoutSession>()
     val requests = mutableListOf<Request>()
 
+    /** Runs while the server waits for a checkout's line items; throw to make that request fail. */
+    var duringLineItems: (sessionId: String) -> Unit = {}
+
     init {
         ApiResource.setGlobalResponseGetter(LiveStripeResponseGetter(this))
     }
@@ -92,7 +95,11 @@ class FakeStripe : HttpClient() {
                 put("url", "https://checkout.stripe.test/cs_created")
             }
             path == "/v1/checkout/sessions" -> sessionPage(path, received.query)
-            path.endsWith("/line_items") -> list(path, session(path.removeSuffix("/line_items")).lineItems.map { it.json() })
+            path.endsWith("/line_items") -> {
+                val session = session(path.removeSuffix("/line_items"))
+                duringLineItems(session.id)
+                list(path, session.lineItems.map { it.json() })
+            }
             path.startsWith("/v1/checkout/sessions/") -> session(path).json()
             path.startsWith("/v1/payment_intents/") -> buildJsonObject {
                 put("id", path.substringAfterLast('/'))

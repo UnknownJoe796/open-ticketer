@@ -192,12 +192,28 @@ class StripeWebhookTest {
     }
 
     @Test
-    fun aCheckoutThatCannotBeSavedIsTriedAgainLater() = scenario {
+    fun aCheckoutThatCouldNotBeSavedIsTriedAgainLater() = scenario {
         syncStripe()
         val before = all(Server.stripeConfig.info).single().lastSyncedAt
-        stripe.sessions += CheckoutSession("cs_no_email", listOf(LineItem("price_single", 1)), email = null)
+        stripe.sessions += CheckoutSession("cs_1", listOf(LineItem("price_single", 1)))
+        stripe.duringLineItems = { throw IllegalStateException("Stripe is unreachable") }
         syncStripe()
         assertEquals(before, all(Server.stripeConfig.info).single().lastSyncedAt)
+
+        stripe.duringLineItems = {}
+        syncStripe()
+        assertEquals("cs_1", all(Server.purchases.info).single().stripeCheckoutSessionId)
+    }
+
+    @Test
+    fun aCheckoutThatCanNeverBeSavedDoesNotHoldTheSyncBack() = scenario {
+        syncStripe()
+        val before = all(Server.stripeConfig.info).single().lastSyncedAt!!
+        stripe.sessions += CheckoutSession("cs_no_email", listOf(LineItem("price_single", 1)), email = null)
+        stripe.sessions += CheckoutSession("cs_bad_email", listOf(LineItem("price_single", 1)), email = "nobody")
+        stripe.sessions += CheckoutSession("cs_no_items", emptyList())
+        syncStripe()
+        assertTrue(all(Server.stripeConfig.info).single().lastSyncedAt!! > before)
     }
 
     @Test

@@ -7,7 +7,7 @@ import com.lightningkite.lightningserver.http.*
 import com.lightningkite.lightningserver.plainText
 import com.lightningkite.lightningserver.runtime.ServerRuntime
 import com.lightningkite.lskiteuistarter.*
-import com.lightningkite.services.data.toEmailAddress
+import com.lightningkite.services.data.toEmailAddressOrNull
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.table
 import com.stripe.Stripe
@@ -90,6 +90,9 @@ object StripeWebhookEndpoint : ServerBuilder() {
     }
 }
 
+/** The checkout lacks something a purchase needs.  Completed checkouts never change, so trying again cannot help. */
+class UnrecordableCheckoutException(message: String) : Exception(message)
+
 /** Saves a completed checkout as a purchase, which emails the tickets.  Does nothing if it is already saved. */
 context(_: ServerRuntime)
 suspend fun StripeConfig.recordPurchase(session: Session) {
@@ -100,9 +103,9 @@ suspend fun StripeConfig.recordPurchase(session: Session) {
         SessionListLineItemsParams.builder().setLimit(100).build(),
         options()
     ).data
-    val firstItem = lineItems.firstOrNull() ?: throw IllegalArgumentException("Session ${session.id} has no line items")
-    val customerEmail = session.customerDetails?.email
-        ?: throw IllegalArgumentException("Session ${session.id} has no customer email")
+    val firstItem = lineItems.firstOrNull() ?: throw UnrecordableCheckoutException("Session ${session.id} has no line items")
+    val customerEmail = session.customerDetails?.email?.toEmailAddressOrNull()
+        ?: throw UnrecordableCheckoutException("Session ${session.id} has no valid customer email")
 
     val eventId = firstItem.price.product
     if (Server.events.info.table().get(eventId) == null) {
@@ -125,7 +128,7 @@ suspend fun StripeConfig.recordPurchase(session: Session) {
                 val ticketsEach = if (item.price.transformQuantity != null) 1 else item.price.ticketCount
                 item.quantity.toInt() * ticketsEach
             },
-            customerEmail = customerEmail.toEmailAddress(),
+            customerEmail = customerEmail,
             customerName = session.customerDetails.name,
             amountTotal = session.amountTotal ?: 0L,
             currency = session.currency ?: "usd",
