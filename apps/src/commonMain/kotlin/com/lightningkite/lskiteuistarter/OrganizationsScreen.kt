@@ -114,17 +114,17 @@ class OrganizationDetailsPage(val organizationId: Uuid) : Page {
             expanding.scrolling.col {
                 card.col {
                     h4("Quick Actions")
-                    row {
+                    col {
                         important.button {
-                            text("Scan Tickets")
+                            centered.text("Scan Tickets")
                             onClick { context.pageNavigator.navigate(ScannerPage(organizationId)) }
                         }
                         button {
-                            text("Manage Events")
+                            centered.text("Manage Events")
                             onClick { context.pageNavigator.navigate(EventsListPage(organizationId)) }
                         }
                         button {
-                            text("Configure Stripe")
+                            centered.text("Configure Stripe")
                             onClick { context.pageNavigator.navigate(StripeConfigPage(organizationId)) }
                         }
                     }

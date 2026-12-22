@@ -96,16 +96,13 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
 
                     colOfExpensive(sortedRedemptions) { redemption ->
                         separator()
-                        row {
-                            col {
-                                bold.text("${redemption.quantityRedeemed}x checked in")
-                                text("by ${redemption.scannedByName}")
-                                if (!redemption.notes.isNullOrBlank()) {
-                                    text("Note: ${redemption.notes}")
-                                }
-                            }
-                            expanding.space()
+                        col {
+                            bold.text("${redemption.quantityRedeemed}x checked in")
                             text(redemption.scannedAt.renderToString(RenderSize.Abbreviation))
+                            text("by ${redemption.scannedByName}")
+                            if (!redemption.notes.isNullOrBlank()) {
+                                text("Note: ${redemption.notes}")
+                            }
                         }
                     }
                 }

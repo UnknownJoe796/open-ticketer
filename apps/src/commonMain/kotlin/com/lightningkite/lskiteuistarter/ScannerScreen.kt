@@ -167,9 +167,8 @@ class ScannerPage(val organizationId: Uuid) : Page {
                             separator()
                             bold.text("Previous Check-ins:")
                             colOfExpensive(previousRedemptions) { redemption ->
-                                row {
+                                col {
                                     text("${redemption.quantityRedeemed}x by ${redemption.scannedByName}")
-                                    expanding.space()
                                     text(redemption.scannedAt.renderToString(RenderSize.Abbreviation))
                                 }
                             }
