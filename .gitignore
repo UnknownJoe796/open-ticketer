@@ -19,6 +19,9 @@ version.js
 kotlin-js-store
 plan.tfplan
 .terraform
+*.tfstate
+*.tfstate.*
+secrets.properties
 # Testing artifacts (lk-testing-scripts)
 testing/.backend.log
 testing/.frontend.log
