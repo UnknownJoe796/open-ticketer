@@ -38,5 +38,8 @@ Library versions come from the Lightning Kite stack catalog, chosen in `settings
 ./gradlew :server:test :integration-tests:test     # all tests; Stripe is faked
 ```
 
+To run the server outside AWS, run its `predeploy` command before `serve`, on the first start and after every update.
+It creates the first admin.  `dev` does both.  (The Terraform deployment runs `predeploy` itself.)
+
 To sell tickets, an organization needs its Stripe key and webhook secret (Configure Stripe in the app),
 and an event whose ID is the Stripe product.  Buyers then use the link shown on the event.
