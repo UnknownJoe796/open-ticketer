@@ -2,10 +2,12 @@
 package com.lightningkite.lskiteuistarter.data
 
 import com.lightningkite.lightningserver.BadRequestException
+import com.lightningkite.lightningserver.auth.fetch
 import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
 import com.lightningkite.lightningserver.http.post
+import com.lightningkite.lightningserver.runtime.ServerRuntime
 import com.lightningkite.lightningserver.typed.ApiHttpHandler
 import com.lightningkite.lightningserver.typed.ModelRestEndpoints
 import com.lightningkite.lightningserver.typed.auth
@@ -16,7 +18,9 @@ import com.lightningkite.lskiteuistarter.utils.verifyQRSignature
 import com.lightningkite.services.database.*
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.toList
+import java.util.UUID
 import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
 
 object TicketRedemptionEndpoints : ServerBuilder() {
 
@@ -83,6 +87,13 @@ object TicketRedemptionEndpoints : ServerBuilder() {
                 )
             }
 
+            redeem(purchase, input, scanner = auth.fetch())
+        }
+    )
+
+    context(_: ServerRuntime)
+    private suspend fun redeem(purchase: Purchase, input: RedeemTicketInput, scanner: User): RedeemTicketResult {
+        while (true) {
             // Check how many have already been redeemed
             val existingRedemptions = Server.redemptions.info.table()
                 .find(TicketRedemption.purchaseId eq purchase._id)
@@ -91,7 +102,7 @@ object TicketRedemptionEndpoints : ServerBuilder() {
             val totalRedeemed = existingRedemptions.sumOf { it.quantityRedeemed }
 
             if (input.quantityToRedeem > purchase.quantity - totalRedeemed) {
-                return@ApiHttpHandler RedeemTicketResult(
+                return RedeemTicketResult(
                     success = false,
                     message = "Cannot redeem ${input.quantityToRedeem} tickets. " +
                             "Total: ${purchase.quantity}, Already redeemed: $totalRedeemed, " +
@@ -99,30 +110,37 @@ object TicketRedemptionEndpoints : ServerBuilder() {
                 )
             }
 
-            // Get scanner's name
-            val scanner = Server.users.info.table().get(auth.id)
-            val scannerName = scanner?.name ?: "Unknown"
+            // Doors that scan the same ticket at the same moment see the same check-ins, so they pick the same ID.
+            // Only one of them can save it, and the others look again.
+            val usedIds = existingRedemptions.map { it._id }.toSet()
+            val nextId = generateSequence(0) { it + 1 }
+                .map { UUID.nameUUIDFromBytes("${purchase._id}/$it".encodeToByteArray()).toKotlinUuid() }
+                .first { it !in usedIds }
 
-            // Create redemption — by Claude: include eventId from purchase
             val redemption = TicketRedemption(
+                _id = nextId,
                 eventId = purchase.eventId,
                 purchaseId = purchase._id,
                 quantityRedeemed = input.quantityToRedeem,
-                scannedByUserId = auth.id,
-                scannedByName = scannerName,
+                scannedByUserId = scanner._id,
+                scannedByName = scanner.name,
                 notes = input.notes
             )
 
-            Server.redemptions.info.table().insertOne(redemption)
+            try {
+                Server.redemptions.info.table().insertOne(redemption)
+            } catch (_: UniqueViolationException) {
+                continue
+            }
 
-            RedeemTicketResult(
+            val remaining = purchase.quantity - totalRedeemed - input.quantityToRedeem
+            return RedeemTicketResult(
                 success = true,
-                message = "Successfully redeemed ${input.quantityToRedeem} ticket(s). " +
-                        "Remaining: ${purchase.quantity - totalRedeemed - input.quantityToRedeem}",
+                message = "Successfully redeemed ${input.quantityToRedeem} ticket(s). Remaining: $remaining",
                 redemption = redemption,
                 purchase = purchase,
-                remainingQuantity = purchase.quantity - totalRedeemed - input.quantityToRedeem
+                remainingQuantity = remaining
             )
         }
-    )
+    }
 }

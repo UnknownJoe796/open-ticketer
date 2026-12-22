@@ -7,6 +7,10 @@ import com.lightningkite.lskiteuistarter.data.RedeemTicketResult
 import com.lightningkite.lskiteuistarter.data.VerifyQRInput
 import com.lightningkite.lskiteuistarter.data.VerifyQRResult
 import com.lightningkite.services.database.Query
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -82,6 +86,19 @@ class ScanningTest {
         assertEquals(0, verified.remainingQuantity)
         assertEquals(1, verified.redemptions.size)
         assertEquals("All tickets have been redeemed.", verified.message)
+    }
+
+    @Test
+    fun aTicketScannedAtSeveralDoorsAtOnceLetsInItsQuantity() = scenario {
+        repeat(50) { round ->
+            val purchase = purchase(quantity = 3, session = "cs_$round")
+            val code = qr(purchase)
+            val results = withContext(Dispatchers.Default) {
+                List(8) { async { redeem(scanner, code, 1) } }.awaitAll()
+            }
+            assertEquals(3, results.count { it.success })
+            assertEquals(3, all(Server.redemptions.info).count { it.purchaseId == purchase._id })
+        }
     }
 
     @Test
