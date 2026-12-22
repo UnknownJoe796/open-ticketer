@@ -191,7 +191,7 @@ class CreateOrganizationPage : Page {
                         val org = session.organizations.insert(Organization(name = orgName))
                         // The server made us its admin.
                         session.organizationMemberships.invalidateAll()
-                        context.pageNavigator.navigate(OrganizationDetailsPage(org._id))
+                        context.pageNavigator.replace(OrganizationDetailsPage(org._id))
                     }
                 }
             }
@@ -246,7 +246,7 @@ class AddMemberPage(val organizationId: Uuid) : Page {
                             )
                         )
                         session.organizationMemberships.localUpsert(added)
-                        context.pageNavigator.goBack()
+                        if (!context.pageNavigator.goBack()) context.pageNavigator.replace(OrganizationDetailsPage(organizationId))
                     }
                 }
             }

@@ -125,7 +125,7 @@ class CreateEventPage(val organizationId: Uuid) : Page {
                                 ticketLimit = limit,
                             )
                         )
-                        context.pageNavigator.goBack()
+                        if (!context.pageNavigator.goBack()) context.pageNavigator.replace(EventsListPage(organizationId))
                     }
                 }
 

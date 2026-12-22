@@ -74,6 +74,23 @@ class TicketingFlowTest {
     }
 
     @Test
+    fun savingAnEventLeavesAFormOpenedFromItsAddress() = integrationTest(
+        initialPage = CreateEventPage(org._id),
+        setup = {
+            val admin = createUser("Olivia Organizer")
+            seedOrganization(admin, OrgRole.Admin)
+            loginAs(admin)
+        },
+    ) {
+        waitForText("Stripe Product ID")
+        val (product, name, _) = findAll("TextInput").map { it.path }
+        type(product, "prod_gala")
+        type(name, "Winter Gala")
+        press("Create Event")
+        waitForText("Ticket limit: Unlimited")
+    }
+
+    @Test
     fun scansATicketAndChecksItIn() {
         lateinit var qr: String
         integrationTest(
