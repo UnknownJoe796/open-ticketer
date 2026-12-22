@@ -2,7 +2,7 @@ package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.lightningserver.typed.test
 import com.lightningkite.lskiteuistarter.data.AddMemberInput
-import com.lightningkite.lskiteuistarter.data.EventSurveyEndpoints
+import com.lightningkite.lskiteuistarter.data.SubmitSurveyInput
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.services.database.*
 import kotlin.test.Test
@@ -114,7 +114,7 @@ class PermissionsTest {
     @Test
     fun guestsAnswerTheSurveyAndAdminsReadIt() = scenario {
         Server.surveys.submit.test(
-            null, EventSurveyEndpoints.Input(
+            null, SubmitSurveyInput(
                 eventId = event._id,
                 metExpectations = true,
                 topReasons = setOf("Music", "Friends"),

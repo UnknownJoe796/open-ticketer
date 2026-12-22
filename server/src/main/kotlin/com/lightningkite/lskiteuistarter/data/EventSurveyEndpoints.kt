@@ -11,20 +11,9 @@ import com.lightningkite.lightningserver.http.post
 import com.lightningkite.lskiteuistarter.*
 import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
 import com.lightningkite.services.database.*
-import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 object EventSurveyEndpoints : ServerBuilder() {
-
-    @Serializable
-    data class Input(
-        val eventId: String,
-        val metExpectations: Boolean,
-        val topReasons: Set<String>,
-        val likedMost: String,
-        val wouldImprove: String,
-        val likelyToReturn: Boolean,
-    )
 
     val info = Server.database.modelInfo<User, EventSurveyResponse, Uuid>(
         auth = UserAuth.require(),
@@ -45,7 +34,7 @@ object EventSurveyEndpoints : ServerBuilder() {
     val submit = path.path("submit").post bind ApiHttpHandler(
         summary = "Submit event survey response",
         auth = noAuth,
-        implementation = { input: Input ->
+        implementation = { input: SubmitSurveyInput ->
             info.table().insertOne(EventSurveyResponse(
                 eventId = input.eventId,
                 metExpectations = input.metExpectations,

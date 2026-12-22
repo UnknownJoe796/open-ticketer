@@ -62,3 +62,13 @@ data class RedeemTicketResult(
     val purchase: Purchase? = null,
     val remainingQuantity: Int = 0
 )
+
+@Serializable
+data class SubmitSurveyInput(
+    val eventId: String,
+    val metExpectations: Boolean,
+    val topReasons: Set<String>,
+    val likedMost: String,
+    val wouldImprove: String,
+    val likelyToReturn: Boolean,
+)

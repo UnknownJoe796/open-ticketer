@@ -10,7 +10,6 @@ import com.lightningkite.lightningserver.files.GlobalUploadEndpoints
 import com.lightningkite.lightningserver.http.*
 import com.lightningkite.lightningserver.plainText
 import com.lightningkite.lightningserver.serialization.registerBasicMediaTypeCoders
-import com.lightningkite.lightningserver.typed.ApiHttpHandler
 import com.lightningkite.lightningserver.typed.MetaEndpoints
 import com.lightningkite.lightningserver.typed.sdk.module
 import com.lightningkite.lightningserver.websockets.MultiplexWebSocketHandler
@@ -68,17 +67,6 @@ object Server : ServerBuilder() {
         fileScanner = Runtime.Constant(emptyList())
     )
     val localFileServer = path.path("files") include FileSystemEndpoints(files)
-
-    val example = path.path("example-endpoint").get bind ApiHttpHandler(
-        summary = "Example Endpoint",
-        auth = noAuth,
-        implementation = { _: Unit -> 42 }
-    )
-    val example2 = path.path("example-endpoint").post bind ApiHttpHandler(
-        summary = "Example Endpoint",
-        auth = UserAuth.require(),
-        implementation = { number: Int -> number + 42 }
-    )
 
     val appReleases = path.path("app-releases") module AppReleaseEndpoints
     val users = path.path("users") module UserEndpoints
