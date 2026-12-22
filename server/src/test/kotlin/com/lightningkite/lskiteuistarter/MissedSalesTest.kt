@@ -138,13 +138,16 @@ class MissedSalesTest {
     }
 
     @Test
-    fun anUnsavableCheckoutDoesNotHoldBackLaterSales() = scenario {
+    fun laterSalesAreRecordedWhileOneCheckoutKeepsFailing() = scenario {
         syncStripe()
-        stripe.sessions += sale("no_email", now - 1.hours).copy(email = null)
+        val stuckAt = all(Server.stripeConfig.info).single().lastSyncedAt
+        stripe.sessions += sale("failing", now - 1.hours)
+        stripe.duringLineItems = { if (it == "failing") throw IllegalStateException("Stripe can't find its items") }
         repeat(3) {
             stripe.sessions += sale("later_$it", now)
             syncStripe()
             assertEquals(it + 1, all(Server.purchases.info).size)
         }
+        assertEquals(stuckAt, all(Server.stripeConfig.info).single().lastSyncedAt)
     }
 }

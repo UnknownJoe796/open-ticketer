@@ -75,7 +75,8 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                 messagePage(
                     HttpStatus(409),
                     "Only $remaining Left",
-                    "There aren't $tickets tickets left for ${event.name}. Please go back and choose a smaller number."
+                    if (tickets == quantity) "There aren't $quantity tickets left for ${event.name}. Please go back and choose a smaller number."
+                    else "Tickets for ${event.name} come in packs, so getting $quantity means buying $tickets. There aren't that many left."
                 )
             }
         }

@@ -103,7 +103,7 @@ class BuyTest {
         purchase(quantity = 7)
         val response = buy("event" to event._id, "quantity" to "3")
         assertEquals(HttpStatus(409), response.status)
-        assertContains(response.body!!.text(), "Only 3 Left")
+        assertContains(response.body!!.text(), "getting 3 means buying 4")
         assertTrue(stripe.requests.none { it.method == "POST" })
     }
 
