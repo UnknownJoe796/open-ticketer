@@ -1,6 +1,7 @@
 // by Claude - Ticket redemption endpoints for scanners
 package com.lightningkite.lskiteuistarter.data
 
+import com.lightningkite.lightningserver.BadRequestException
 import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -52,6 +53,8 @@ object TicketRedemptionEndpoints : ServerBuilder() {
         summary = "Redeem ticket",
         auth = UserAuth.require(),
         implementation = { input: RedeemTicketInput ->
+            if (input.quantityToRedeem < 1) throw BadRequestException("The number of tickets to check in must be at least 1")
+
             // Verify QR signature
             val qrPayload = verifyQRSignature(input.qrData)
                 ?: return@ApiHttpHandler RedeemTicketResult(
@@ -87,7 +90,7 @@ object TicketRedemptionEndpoints : ServerBuilder() {
 
             val totalRedeemed = existingRedemptions.sumOf { it.quantityRedeemed }
 
-            if (totalRedeemed + input.quantityToRedeem > purchase.quantity) {
+            if (input.quantityToRedeem > purchase.quantity - totalRedeemed) {
                 return@ApiHttpHandler RedeemTicketResult(
                     success = false,
                     message = "Cannot redeem ${input.quantityToRedeem} tickets. " +

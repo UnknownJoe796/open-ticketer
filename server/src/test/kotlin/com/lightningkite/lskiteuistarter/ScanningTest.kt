@@ -96,6 +96,15 @@ class ScanningTest {
     }
 
     @Test
+    fun atLeastOneTicketIsRedeemed() = scenario {
+        val code = qr(purchase(quantity = 2))
+        redeem(scanner, code, 1)
+        for (quantity in listOf(0, -1, Int.MIN_VALUE)) assertRefused { redeem(scanner, code, quantity) }
+        assertFalse(redeem(scanner, code, Int.MAX_VALUE).success)
+        assertEquals(1, all(Server.redemptions.info).size)
+    }
+
+    @Test
     fun forgedCodesAreRefused() = scenario {
         val real = qr(purchase(quantity = 1, session = "cs_1"))
         val other = qr(purchase(quantity = 1, session = "cs_2"))
