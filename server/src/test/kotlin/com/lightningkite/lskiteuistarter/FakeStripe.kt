@@ -91,7 +91,7 @@ class FakeStripe : HttpClient() {
                 put("object", "checkout.session")
                 put("url", "https://checkout.stripe.test/cs_created")
             }
-            path == "/v1/checkout/sessions" -> list(path, sessions.map { it.json() })
+            path == "/v1/checkout/sessions" -> sessionPage(path, received.query)
             path.endsWith("/line_items") -> list(path, session(path.removeSuffix("/line_items")).lineItems.map { it.json() })
             path.startsWith("/v1/checkout/sessions/") -> session(path).json()
             path.startsWith("/v1/payment_intents/") -> buildJsonObject {
@@ -107,6 +107,16 @@ class FakeStripe : HttpClient() {
             else -> error("FakeStripe has no answer for ${received.method} $path")
         }
         return StripeResponse(200, HttpHeaders.of(emptyMap()), body.toString())
+    }
+
+    /** Newest first and at most `limit` at a time, like Stripe. */
+    private fun sessionPage(path: String, query: String): JsonObject {
+        val parameters = query.split('&').associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to it.substringAfter('=') }
+        val createdSince = parameters["created[gte]"]?.toLong() ?: 0
+        val limit = parameters["limit"]?.toInt() ?: 10
+        val matching = sessions.sortedByDescending { it.created }.filter { it.created >= createdSince }
+        val rest = matching.drop(matching.indexOfFirst { it.id == parameters["starting_after"] } + 1)
+        return list(path, rest.take(limit).map { it.json() }, hasMore = rest.size > limit)
     }
 
     private fun session(path: String) = sessions.single { it.id == path.substringAfterLast('/') }
@@ -127,10 +137,10 @@ class FakeStripe : HttpClient() {
         }
     }
 
-    private fun list(url: String, items: List<JsonObject>) = buildJsonObject {
+    private fun list(url: String, items: List<JsonObject>, hasMore: Boolean = false) = buildJsonObject {
         put("object", "list")
         put("url", url)
-        put("has_more", false)
+        put("has_more", hasMore)
         put("data", JsonArray(items))
     }
 

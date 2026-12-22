@@ -1,4 +1,3 @@
-// by Claude - Stripe webhook endpoint to handle checkout session completion
 package com.lightningkite.lskiteuistarter.data
 
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -12,16 +11,16 @@ import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.table
 import com.stripe.Stripe
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.toList
 import com.stripe.model.Event
+import com.stripe.model.Price
 import com.stripe.model.checkout.Session
 import com.stripe.net.RequestOptions
 import com.stripe.net.Webhook
 import com.stripe.param.checkout.SessionListLineItemsParams
 import kotlin.time.Instant
 
-// by Claude - uses raw HttpHandler because Stripe webhooks need raw body for HMAC signature verification
+// A raw HttpHandler, because the signature covers the exact body.
 object StripeWebhookEndpoint : ServerBuilder() {
 
     val webhook = path.post bind HttpHandler { request ->
@@ -87,59 +86,57 @@ object StripeWebhookEndpoint : ServerBuilder() {
             }
         } ?: throw IllegalArgumentException("Invalid or unsupported session object (SDK version mismatch: event=${event.apiVersion}, SDK=${Stripe.API_VERSION})")
 
-        val sessionId = session.getId()
-
-        val existing = Server.purchases.info.table()
-            .find(Purchase.stripeCheckoutSessionId eq sessionId).firstOrNull()
-
-        if (existing != null) {
-            println("Purchase already exists for session $sessionId")
-            return
-        }
-
-        val lineItems = session.listLineItems(SessionListLineItemsParams.builder().build(), config.options())?.getData()
-        // by Claude - sum quantity across ALL line items (bin-packed orders may have multiple)
-        val quantity = lineItems?.sumOf { it.getQuantity()?.toInt() ?: 0 } ?: 1
-        val eventId = lineItems?.firstOrNull()?.getPrice()?.getProduct() ?: "unknown"
-
-        // by Claude - auto-upsert EventWithTickets if one doesn't exist for this product
-        val eventName = lineItems?.firstOrNull()?.getDescription() ?: "Unknown Event"
-        val existingEvent = Server.events.info.table().get(eventId)
-        if (existingEvent == null) {
-            Server.events.info.table().insertOne(
-                EventWithTickets(
-                    _id = eventId,
-                    organizationId = config.organizationId,
-                    name = eventName,
-                )
-            )
-        }
-
-        // Extract "where did you hear about us" custom field response
-        val heardAboutUsFrom = session.getCustomFields()
-            ?.firstOrNull { it.key == "heardaboutusfrom" }
-            ?.dropdown?.value
-
-        // Create purchase record (triggers postCreate signal to send email)
-        val purchase = Purchase(
-            stripeCheckoutSessionId = sessionId,
-            organizationId = config.organizationId,
-            eventId = eventId,
-            quantity = quantity,
-            customerEmail = session.getCustomerDetails()?.getEmail()?.toEmailAddress()
-                ?: throw IllegalArgumentException("No customer email in session"),
-            customerName = session.getCustomerDetails()?.getName(),
-            amountTotal = session.getAmountTotal() ?: 0L,
-            currency = session.getCurrency() ?: "usd",
-            purchasedAt = Instant.fromEpochSeconds(session.getCreated()),
-            emailSent = false,
-            heardAboutUsFrom = heardAboutUsFrom,
-        )
-
-        Server.purchases.info.table().insertOne(purchase)
-        println("Created purchase ${purchase._id} for session $sessionId")
+        config.recordPurchase(session)
     }
 }
+
+/** Saves a completed checkout as a purchase, which emails the tickets.  Does nothing if it is already saved. */
+context(_: ServerRuntime)
+suspend fun StripeConfig.recordPurchase(session: Session) {
+    val existing = Server.purchases.info.table().findOne(Purchase.stripeCheckoutSessionId eq session.id)
+    if (existing != null) return
+
+    val lineItems = session.listLineItems(
+        SessionListLineItemsParams.builder().setLimit(100).build(),
+        options()
+    ).data
+    val firstItem = lineItems.firstOrNull() ?: throw IllegalArgumentException("Session ${session.id} has no line items")
+    val customerEmail = session.customerDetails?.email
+        ?: throw IllegalArgumentException("Session ${session.id} has no customer email")
+
+    val eventId = firstItem.price.product
+    if (Server.events.info.table().get(eventId) == null) {
+        Server.events.info.table().insertOne(
+            EventWithTickets(
+                _id = eventId,
+                organizationId = organizationId,
+                name = firstItem.description ?: "Unknown Event",
+            )
+        )
+    }
+
+    Server.purchases.info.table().insertOne(
+        Purchase(
+            stripeCheckoutSessionId = session.id,
+            organizationId = organizationId,
+            eventId = eventId,
+            quantity = lineItems.sumOf { item ->
+                // A price with transform_quantity is already sold by the ticket; any other price is sold by the pack.
+                val ticketsEach = if (item.price.transformQuantity != null) 1 else item.price.ticketCount
+                item.quantity.toInt() * ticketsEach
+            },
+            customerEmail = customerEmail.toEmailAddress(),
+            customerName = session.customerDetails.name,
+            amountTotal = session.amountTotal ?: 0L,
+            currency = session.currency ?: "usd",
+            purchasedAt = Instant.fromEpochSeconds(session.created),
+            heardAboutUsFrom = session.customFields?.firstOrNull { it.key == "heardaboutusfrom" }?.dropdown?.value,
+        )
+    )
+}
+
+/** How many tickets one of this price is good for, from its `ticket_count` metadata. */
+val Price.ticketCount: Int get() = metadata?.get("ticket_count")?.toIntOrNull() ?: 1
 
 context(serverRuntime: ServerRuntime)
 suspend fun StripeConfig.options(): RequestOptions = RequestOptions.builder().setApiKey(

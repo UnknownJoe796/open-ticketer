@@ -8,6 +8,7 @@ import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.services.data.toEmailAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -118,5 +119,42 @@ class StripeWebhookTest {
         assertEquals(2, emails.size)
         val lastSynced = assertNotNull(all(Server.stripeConfig.info).single().lastSyncedAt)
         assertTrue(Clock.System.now() - lastSynced < 1.hours)
+    }
+
+    @Test
+    fun packsCountEveryTicketInThem() = scenario {
+        stripe.price("price_single", 2500)
+        stripe.price("price_pack", 9000, ticketCount = 4)
+        complete(CheckoutSession("cs_webhook", listOf(LineItem("price_pack", 2), LineItem("price_single", 1))))
+        stripe.sessions += CheckoutSession("cs_synced", listOf(LineItem("price_pack", 1)))
+        syncStripe()
+
+        val quantities = all(Server.purchases.info).associate { it.stripeCheckoutSessionId to it.quantity }
+        assertEquals(mapOf("cs_webhook" to 9, "cs_synced" to 4), quantities)
+    }
+
+    @Test
+    fun syncFindsSessionsOpenedBeforeTheLastSync() = scenario {
+        syncStripe()
+        val anHourAgo = (Clock.System.now() - 1.hours).epochSeconds
+        stripe.sessions += CheckoutSession("cs_slow", listOf(LineItem("price_single", 1)), created = anHourAgo)
+        syncStripe()
+        assertEquals(listOf("cs_slow"), all(Server.purchases.info).map { it.stripeCheckoutSessionId })
+    }
+
+    @Test
+    fun syncReadsEveryPage() = scenario {
+        repeat(150) { stripe.sessions += CheckoutSession("cs_$it", listOf(LineItem("price_single", 1))) }
+        syncStripe()
+        assertEquals(150, all(Server.purchases.info).size)
+    }
+
+    @Test
+    fun oneBadSessionDoesNotStopTheSync() = scenario {
+        val now = Clock.System.now().epochSeconds
+        stripe.sessions += CheckoutSession("cs_no_items", emptyList(), created = now)
+        stripe.sessions += CheckoutSession("cs_good", listOf(LineItem("price_single", 1)), created = now - 60)
+        syncStripe()
+        assertEquals(listOf("cs_good"), all(Server.purchases.info).map { it.stripeCheckoutSessionId })
     }
 }

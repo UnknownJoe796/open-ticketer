@@ -107,8 +107,7 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                     stripeQuantityMultiplier = divideBy,
                 )
             } else {
-                val ticketCount = price.metadata?.get("ticket_count")?.toIntOrNull() ?: 1
-                PriceOption(price.id, ticketCount, price.unitAmount ?: 0)
+                PriceOption(price.id, price.ticketCount, price.unitAmount ?: 0)
             }
         }
 
