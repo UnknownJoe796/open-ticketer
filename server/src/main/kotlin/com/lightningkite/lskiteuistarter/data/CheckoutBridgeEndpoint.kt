@@ -59,10 +59,11 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
         val existingPurchases = Server.purchases.info.table()
             .find(Purchase.eventId eq eventId).toList()
         val totalSold = existingPurchases.sumOf { it.quantity }
-        if (totalSold + quantity > event.ticketLimit) {
+        fun refusalToSell(tickets: Int): HttpResponse? {
+            if (totalSold + tickets <= event.ticketLimit) return null
             val remaining = (event.ticketLimit - totalSold).coerceAtLeast(0)
             val soldOutUrl = event.soldOutUrl
-            return@HttpHandler if (soldOutUrl != null) {
+            return if (soldOutUrl != null) {
                 val separator = if ("?" in soldOutUrl) "&" else "?"
                 HttpResponse(
                     status = HttpStatus.SeeOther,
@@ -74,10 +75,11 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                 messagePage(
                     HttpStatus(409),
                     "Only $remaining Left",
-                    "There aren't $quantity tickets left for ${event.name}. Please go back and choose a smaller number."
+                    "There aren't $tickets tickets left for ${event.name}. Please go back and choose a smaller number."
                 )
             }
         }
+        refusalToSell(quantity)?.let { return@HttpHandler it }
 
         // 5. Fetch active Stripe prices for this product
         val priceParams = PriceListParams.builder()
@@ -120,6 +122,13 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                 HttpStatus.InternalServerError
             )
         }
+
+        // Packs can hold more tickets than were asked for.
+        val ticketsSold = lineItems.sumOf { item ->
+            val price = priceOptions.first { it.priceId == item.priceId }
+            item.quantity.toInt() / price.stripeQuantityMultiplier * price.ticketCount
+        }
+        refusalToSell(ticketsSold)?.let { return@HttpHandler it }
 
         // 8. Build redirect URLs
         val successParam = request.queryParameters["success"]

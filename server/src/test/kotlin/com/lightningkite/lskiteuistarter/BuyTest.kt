@@ -98,6 +98,16 @@ class BuyTest {
     }
 
     @Test
+    fun aPackThatHoldsMoreThanIsLeftIsNotSold() = scenario {
+        stripe.price("price_four", 8000, ticketCount = 4)
+        purchase(quantity = 7)
+        val response = buy("event" to event._id, "quantity" to "3")
+        assertEquals(HttpStatus(409), response.status)
+        assertContains(response.body!!.text(), "Only 3 Left")
+        assertTrue(stripe.requests.none { it.method == "POST" })
+    }
+
+    @Test
     fun otherEventsSalesDoNotCount() = scenario {
         stripe.price("price_single", 2500)
         save(Server.events.info, event.copy(_id = "prod_other"))
