@@ -10,7 +10,7 @@ Scripts for manual and browser testing of the application.
 
 ```bash
 # From scratch to browser-ready in one command:
-./testing/prepare-browser-test.sh
+./testing/setup.sh
 ```
 
 This script:
@@ -21,7 +21,7 @@ This script:
 
 ## Chrome Integration (Claude Code)
 
-After running `prepare-browser-test.sh`, use Claude's Chrome MCP tools:
+After running `setup.sh`, use Claude's Chrome MCP tools:
 
 ```
 # 1. Get tab context
@@ -48,10 +48,9 @@ mcp__claude-in-chrome__find(tabId=..., query='login button')
 
 | Script | Purpose |
 |--------|---------|
-| `prepare-browser-test.sh` | All-in-one: stops servers, starts fresh, outputs instructions |
-| `start-backend.sh` | Start backend on :8081, save admin token |
-| `start-frontend.sh` | Start Vite frontend on :8941 |
-| `stop-all.sh` | Stop all test servers |
+| `setup.sh` | Stops the servers, then starts the backend on :8081 (saving the admin token) and Vite on :8941 |
+| `rebuild.sh` | Rebuilds and restarts `server`, `frontend` or both |
+| `stop.sh` | Stops both servers |
 | `api.sh` | Make authenticated API calls |
 
 ## API Script Usage
@@ -65,15 +64,17 @@ VERBOSE=1 ./testing/api.sh GET /auth/session/self
 
 ## Configuration Files
 
-- `settings.testing.json` - Server settings (port 8081, debug mode, console email)
-- `apps/vite.config.mjs` - Vite config (port 8941, proxy to 8081)
+- `settings.testing.json` - Server settings (port 8081, debug mode, console email).  Not checked in.
+  A file from before epoch 1 needs `"telemetry": {"url": "noop"}` (`null` is no longer accepted) and the new
+  `engine-cache` and `engine-pubSub` settings; when keys are missing, the server writes a `.suggested.json` file
+  next to it to copy them from.
+- `apps/vite/vite.config.mjs` - Vite config (port 8941, proxy to 8081)
 
 ## Generated Files (gitignored)
 
 - `.admin-token` - Admin refresh token for bypassing login
 - `.backend.log` - Backend server output
 - `.frontend.log` - Vite server output
-- `.browser-inject.js` - JS snippet for manual session injection
 
 ## Troubleshooting
 

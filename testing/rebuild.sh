@@ -26,7 +26,7 @@ case "$TARGET" in
 
         echo "Starting server..."
         ABSOLUTE_SETTINGS_FILE="$(cd "$(dirname "$SETTINGS_FILE")" && pwd)/$(basename "$SETTINGS_FILE")"
-        (cd "$LK_PROJECT_DIR" && nohup ./gradlew --no-daemon ${BACKEND_RUN_TASK:-:server:run} --args="--settings $ABSOLUTE_SETTINGS_FILE serve" > "$BACKEND_LOG" 2>&1) &
+        (cd "$LK_PROJECT_DIR" && nohup ./gradlew --no-daemon ${BACKEND_RUN_TASK:-:server:run} --args="--settings $ABSOLUTE_SETTINGS_FILE dev" > "$BACKEND_LOG" 2>&1) &
         BACKEND_PID=$!
 
         if ! wait_for_process_or_ready $BACKEND_PID "http://localhost:$BACKEND_PORT/meta/health" "Backend" ${BACKEND_STARTUP_TIMEOUT:-90}; then
@@ -36,7 +36,7 @@ case "$TARGET" in
         fi
 
         if grep -q "Admin token:" "$BACKEND_LOG"; then
-            ADMIN_TOKEN=$(grep "Admin token:" "$BACKEND_LOG" | tail -1 | sed 's/.*Admin token: //')
+            ADMIN_TOKEN=$(grep "Admin token:" "$BACKEND_LOG" | tail -1 | sed "s/.*Admin token: //; s/'//g")
             echo "$ADMIN_TOKEN" > "$ADMIN_TOKEN_FILE"
         fi
 
@@ -82,7 +82,7 @@ case "$TARGET" in
         # Start backend
         echo "Starting backend..."
         ABSOLUTE_SETTINGS_FILE="$(cd "$(dirname "$SETTINGS_FILE")" && pwd)/$(basename "$SETTINGS_FILE")"
-        (cd "$LK_PROJECT_DIR" && nohup ./gradlew --no-daemon ${BACKEND_RUN_TASK:-:server:run} --args="--settings $ABSOLUTE_SETTINGS_FILE serve" > "$BACKEND_LOG" 2>&1) &
+        (cd "$LK_PROJECT_DIR" && nohup ./gradlew --no-daemon ${BACKEND_RUN_TASK:-:server:run} --args="--settings $ABSOLUTE_SETTINGS_FILE dev" > "$BACKEND_LOG" 2>&1) &
         BACKEND_PID=$!
 
         if ! wait_for_process_or_ready $BACKEND_PID "http://localhost:$BACKEND_PORT/meta/health" "Backend" ${BACKEND_STARTUP_TIMEOUT:-90}; then
@@ -92,7 +92,7 @@ case "$TARGET" in
         fi
 
         if grep -q "Admin token:" "$BACKEND_LOG"; then
-            ADMIN_TOKEN=$(grep "Admin token:" "$BACKEND_LOG" | tail -1 | sed 's/.*Admin token: //')
+            ADMIN_TOKEN=$(grep "Admin token:" "$BACKEND_LOG" | tail -1 | sed "s/.*Admin token: //; s/'//g")
             echo "$ADMIN_TOKEN" > "$ADMIN_TOKEN_FILE"
         fi
 

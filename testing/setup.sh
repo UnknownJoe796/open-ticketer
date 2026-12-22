@@ -103,7 +103,7 @@ if [[ "$START_BACKEND" == "true" ]]; then
     ABSOLUTE_SETTINGS_FILE="$(cd "$(dirname "$SETTINGS_FILE")" && pwd)/$(basename "$SETTINGS_FILE")"
 
     # Start backend in background with settings file argument
-    (cd "$LK_PROJECT_DIR" && nohup ./gradlew --no-daemon ${BACKEND_RUN_TASK:-:server:run} --args="--settings $ABSOLUTE_SETTINGS_FILE serve" > "$BACKEND_LOG" 2>&1) &
+    (cd "$LK_PROJECT_DIR" && nohup ./gradlew --no-daemon ${BACKEND_RUN_TASK:-:server:run} --args="--settings $ABSOLUTE_SETTINGS_FILE dev" > "$BACKEND_LOG" 2>&1) &
     BACKEND_PID=$!
 
     # Wait for backend to be ready
@@ -116,7 +116,7 @@ if [[ "$START_BACKEND" == "true" ]]; then
 
     # Extract admin token if debug mode creates one
     if grep -q "Admin token:" "$BACKEND_LOG"; then
-        ADMIN_TOKEN=$(grep "Admin token:" "$BACKEND_LOG" | tail -1 | sed 's/.*Admin token: //')
+        ADMIN_TOKEN=$(grep "Admin token:" "$BACKEND_LOG" | tail -1 | sed "s/.*Admin token: //; s/'//g")
         echo "$ADMIN_TOKEN" > "$ADMIN_TOKEN_FILE"
         echo "Admin token saved to $ADMIN_TOKEN_FILE"
     fi

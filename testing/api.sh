@@ -52,6 +52,10 @@ fi
 CURL_ARGS+=(-X "$METHOD")
 CURL_ARGS+=("${API_URL}${PATH_ARG}")
 
+# The saved token is a refresh token; the API takes a short-lived access token made from it.
+if [[ "$API_TOKEN" == refresh/* ]]; then
+    API_TOKEN=$(curl -sf -X POST "$API_URL/auth/session/token/simple" -H "Content-Type: application/json" -d "\"$API_TOKEN\"" | tr -d '"')
+fi
 if [[ -n "$API_TOKEN" ]]; then
     CURL_ARGS+=(-H "Authorization: Bearer $API_TOKEN")
 fi
