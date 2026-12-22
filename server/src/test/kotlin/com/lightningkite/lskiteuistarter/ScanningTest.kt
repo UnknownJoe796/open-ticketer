@@ -6,6 +6,7 @@ import com.lightningkite.lskiteuistarter.data.RedeemTicketInput
 import com.lightningkite.lskiteuistarter.data.RedeemTicketResult
 import com.lightningkite.lskiteuistarter.data.VerifyQRInput
 import com.lightningkite.lskiteuistarter.data.VerifyQRResult
+import com.lightningkite.services.database.Query
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -50,6 +51,20 @@ class ScanningTest {
         assertEquals(scanner._id, redemption.scannedByUserId)
         assertEquals("Sam Scanner", redemption.scannedByName)
         assertEquals("Side door", redemption.notes)
+    }
+
+    @Test
+    fun checkInsAreMadeByRedeemingAndSeenByMembers() = scenario {
+        val purchase = purchase(quantity = 2)
+        val redemption = redeem(scanner, qr(purchase), 1).redemption!!
+        for (user in listOf(scanner, orgAdmin, systemAdmin))
+            assertEquals(listOf(redemption), Server.redemptions.rest.query.test(auth(user), Query()))
+        for (user in listOf(stranger, otherScanner))
+            assertEquals(emptyList(), Server.redemptions.rest.query.test(auth(user), Query()))
+
+        for (user in listOf(stranger, otherScanner, scanner, orgAdmin))
+            assertRefused { Server.redemptions.rest.insert.test(auth(user), redemption.copy(_id = Uuid.random(), scannedByUserId = user._id)) }
+        assertEquals(listOf(redemption), all(Server.redemptions.info))
     }
 
     @Test

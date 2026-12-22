@@ -27,10 +27,18 @@ object TicketRedemptionEndpoints : ServerBuilder() {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
             val systemAdmin = if (isSystemAdmin) Condition.Always else Condition.Never
 
-            // Scanners can create redemptions for their organizations
+            val organizations = Server.memberships.info.table()
+                .find(OrganizationMembership.userId eq auth.id)
+                .toList()
+                .map { it.organizationId }
+            val events = Server.events.info.table()
+                .find(EventWithTickets.organizationId inside organizations)
+                .toList()
+                .map { it._id }
+
             ModelPermissions(
-                create = Condition.Always, // Will check org membership in custom endpoint
-                read = Condition.Always, // Will filter by org membership
+                create = systemAdmin, // Scanners use the redeem endpoint
+                read = systemAdmin or (TicketRedemption.eventId inside events),
                 update = Condition.Never, // Redemptions are immutable
                 delete = systemAdmin,
             )
