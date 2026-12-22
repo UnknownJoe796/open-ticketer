@@ -34,6 +34,9 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
     val qrData = generateQRData(purchase)
     val qrImage = generateQRImage(qrData)
 
+    // Before the email, so that staff can still check the buyer in if it fails.
+    Server.purchases.info.table().updateOneById(purchase._id, Modification { it.qrCodeData assign qrData })
+
     Server.email().send(Email(
         subject = "Your Ticket - $eventName",
         to = listOf(EmailAddressWithName(purchase.customerEmail, purchase.customerName)),
@@ -56,11 +59,7 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
         )
     ))
 
-    // Mark as sent and store QR data
-    Server.purchases.info.table().replaceOne(
-        Purchase._id eq purchase._id,
-        purchase.copy(emailSent = true, qrCodeData = qrData)
-    )
+    Server.purchases.info.table().updateOneById(purchase._id, Modification { it.emailSent assign true })
 }
 
 fun HTML.ticketEmailHtml(

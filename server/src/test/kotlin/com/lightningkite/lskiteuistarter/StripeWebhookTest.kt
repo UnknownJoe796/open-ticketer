@@ -13,7 +13,6 @@ import com.lightningkite.services.data.toEmailAddress
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -174,7 +173,7 @@ class StripeWebhookTest {
         assertEquals(2, emails.size)
         assertEquals(emails[0].subject, emails[1].subject)
 
-        assertFails { Server.purchases.resendTicket.test(purchase._id, auth(stranger), Unit) }
+        assertRefused { Server.purchases.resendTicket.test(purchase._id, auth(stranger), Unit) }
         assertEquals(2, emails.size)
     }
 
@@ -190,5 +189,22 @@ class StripeWebhookTest {
         val html = page.body!!.text()
         assertFalse("cid:" in html, "cid: addresses only work inside an email")
         assertContains(html, "data:image/png;base64,")
+    }
+
+    @Test
+    fun aCheckoutThatCannotBeSavedIsTriedAgainLater() = scenario {
+        syncStripe()
+        val before = all(Server.stripeConfig.info).single().lastSyncedAt
+        stripe.sessions += CheckoutSession("cs_no_email", listOf(LineItem("price_single", 1)), email = null)
+        syncStripe()
+        assertEquals(before, all(Server.stripeConfig.info).single().lastSyncedAt)
+    }
+
+    @Test
+    fun aTicketWhoseEmailFailsCanStillBeCheckedIn() = scenario(emailUrl = "failing") {
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_single", 1))))
+        val purchase = all(Server.purchases.info).single()
+        assertFalse(purchase.emailSent)
+        assertEquals(qr(purchase), purchase.qrCodeData)
     }
 }

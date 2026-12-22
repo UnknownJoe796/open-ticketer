@@ -27,17 +27,20 @@ object StripeSyncTask : ServerBuilder() {
                     params.setCreated(SessionListParams.Created.builder().setGte(since.epochSeconds).build())
                 }
 
+                var allRecorded = true
                 for (session in Session.list(params.build(), config.options()).autoPagingIterable()) {
                     if (session.status != "complete") continue
                     try {
                         config.recordPurchase(session)
                     } catch (e: Exception) {
+                        allRecorded = false
                         println("Could not record session ${session.id} for organization ${config.organizationId}: ${e.message}")
                         e.printStackTrace()
                     }
                 }
 
-                Server.stripeConfig.info.table().updateOne(
+                // Otherwise the next sync looks at the same checkouts again.
+                if (allRecorded) Server.stripeConfig.info.table().updateOne(
                     StripeConfig._id eq config._id,
                     Modification { it.lastSyncedAt assign startedAt }
                 )

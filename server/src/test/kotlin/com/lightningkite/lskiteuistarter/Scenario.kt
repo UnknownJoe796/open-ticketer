@@ -2,6 +2,7 @@ package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.lightningserver.auth.Authentication
 import com.lightningkite.lightningserver.EngineApi
+import com.lightningkite.lightningserver.HttpStatusException
 import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.http.*
 import com.lightningkite.lightningserver.runtime.executeWithMetrics
@@ -14,6 +15,7 @@ import com.lightningkite.lightningserver.typed.test
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.lskiteuistarter.tasks.StripeSyncTask
 import com.lightningkite.lskiteuistarter.utils.generateQRData
+import com.lightningkite.services.SettingContext
 import com.lightningkite.services.data.MediaType
 import com.lightningkite.services.data.TypedData
 import com.lightningkite.services.data.toEmailAddress
@@ -106,11 +108,22 @@ class Scenario(private val runner: TestRunner<Server>, val stripe: FakeStripe) {
     suspend fun syncStripe() = with(runner) { StripeSyncTask.syncTask.executeWithMetrics() }
 }
 
-fun scenario(body: suspend context(TestRunner<Server>) Scenario.() -> Unit) {
+private object FailingEmail : EmailService {
+    override val name = "failing"
+    override lateinit var context: SettingContext
+    override suspend fun send(email: Email): Unit = throw IllegalStateException("The mail server is down")
+
+    init {
+        EmailService.Settings.register("failing") { _, _, context -> also { it.context = context } }
+    }
+}
+
+fun scenario(emailUrl: String = "test", body: suspend context(TestRunner<Server>) Scenario.() -> Unit) {
     JsonFileDatabase
+    FailingEmail
     Server.test(settings = {
         Server.database set Database.Settings("ram")
-        Server.email set EmailService.Settings("test")
+        Server.email set EmailService.Settings(emailUrl)
     }) {
         val scenario = Scenario(contextOf<TestRunner<Server>>(), FakeStripe())
         runBlocking {
@@ -121,3 +134,14 @@ fun scenario(body: suspend context(TestRunner<Server>) Scenario.() -> Unit) {
 }
 
 val HttpResponse.location: String? get() = headers[HttpHeader.Location]?.root
+
+/** Passes only if the server itself says no, not if something else goes wrong. */
+suspend fun assertRefused(action: suspend () -> Unit) {
+    val problem = runCatching { action() }.exceptionOrNull()
+    if (problem !is HttpStatusException) throw AssertionError("Expected a refusal but got $problem", problem)
+}
+
+/** For changes that may be refused or silently left out; check the data afterwards. */
+suspend fun refusedOrIgnored(action: suspend () -> Unit) {
+    try { action() } catch (_: HttpStatusException) {}
+}

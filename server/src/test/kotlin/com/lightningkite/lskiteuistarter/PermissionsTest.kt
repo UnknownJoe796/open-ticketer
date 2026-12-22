@@ -10,7 +10,6 @@ import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.services.database.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -29,7 +28,7 @@ class PermissionsTest {
     @Test
     fun onlySystemAdminsRenameOrganizations() = scenario {
         val rename = modification<Organization> { it.name assign "Renamed" }
-        runCatching { Server.organizations.rest.modify.test(org._id, auth(orgAdmin), rename) }
+        refusedOrIgnored { Server.organizations.rest.modify.test(org._id, auth(orgAdmin), rename) }
         assertFalse(all(Server.organizations.info).any { it.name == "Renamed" })
         Server.organizations.rest.modify.test(org._id, auth(systemAdmin), rename)
         assertTrue(all(Server.organizations.info).any { it.name == "Renamed" })
@@ -44,12 +43,12 @@ class PermissionsTest {
         assertEquals(emptyList(), seenBy(stranger))
 
         Server.events.rest.insert.test(auth(orgAdmin), event.copy(_id = "prod_second"))
-        assertFails { Server.events.rest.insert.test(auth(orgAdmin), event.copy(_id = "prod_x", organizationId = otherOrg._id)) }
-        assertFails { Server.events.rest.insert.test(auth(scanner), event.copy(_id = "prod_x")) }
+        assertRefused { Server.events.rest.insert.test(auth(orgAdmin), event.copy(_id = "prod_x", organizationId = otherOrg._id)) }
+        assertRefused { Server.events.rest.insert.test(auth(scanner), event.copy(_id = "prod_x")) }
         assertEquals(setOf(event._id, "prod_second"), all(Server.events.info).map { it._id }.toSet())
 
         val limit = modification<EventWithTickets> { it.ticketLimit assign 99 }
-        runCatching { Server.events.rest.modify.test(event._id, auth(scanner), limit) }
+        refusedOrIgnored { Server.events.rest.modify.test(event._id, auth(scanner), limit) }
         assertEquals(10, all(Server.events.info).first { it._id == event._id }.ticketLimit)
         Server.events.rest.modify.test(event._id, auth(orgAdmin), limit)
         assertEquals(99, all(Server.events.info).first { it._id == event._id }.ticketLimit)
@@ -58,8 +57,8 @@ class PermissionsTest {
     @Test
     fun orgAdminsSetTheStripeKey() = scenario {
         val input = SetStripeKeyInput(org._id, "sk_test_new", "whsec_new")
-        assertFails { Server.stripeConfig.setKey.test(auth(scanner), input) }
-        assertFails { Server.stripeConfig.setKey.test(auth(otherScanner), input) }
+        assertRefused { Server.stripeConfig.setKey.test(auth(scanner), input) }
+        assertRefused { Server.stripeConfig.setKey.test(auth(otherScanner), input) }
         assertEquals(webhookSecret, all(Server.stripeConfig.info).single().webhookSecret)
 
         Server.stripeConfig.setKey.test(auth(orgAdmin), input)
@@ -79,15 +78,15 @@ class PermissionsTest {
     @Test
     fun orgAdminsAddMembers() = scenario {
         val input = AddMemberInput(org._id, "stranger@example.com", OrgRole.Scanner)
-        assertFails { Server.memberships.addMember.test(auth(scanner), input) }
-        assertFails { Server.memberships.addMember.test(auth(stranger), input) }
+        assertRefused { Server.memberships.addMember.test(auth(scanner), input) }
+        assertRefused { Server.memberships.addMember.test(auth(stranger), input) }
 
         val added = Server.memberships.addMember.test(auth(orgAdmin), input)
         assertEquals(stranger._id, added.userId)
         assertEquals(OrgRole.Scanner, added.role)
 
-        assertFails("Already a member") { Server.memberships.addMember.test(auth(orgAdmin), input) }
-        assertFails("No such user") { Server.memberships.addMember.test(auth(orgAdmin), input.copy(userEmail = "nobody@example.com")) }
+        assertRefused { Server.memberships.addMember.test(auth(orgAdmin), input) }
+        assertRefused { Server.memberships.addMember.test(auth(orgAdmin), input.copy(userEmail = "nobody@example.com")) }
         assertEquals(1, all(Server.memberships.info).count { it.userId == stranger._id })
     }
 
@@ -95,9 +94,9 @@ class PermissionsTest {
     fun purchasesComeOnlyFromStripe() = scenario {
         val purchase = purchase(quantity = 1)
         for (user in listOf(stranger, scanner, orgAdmin)) {
-            assertFails { Server.purchases.rest.insert.test(auth(user), purchase.copy(_id = kotlin.uuid.Uuid.random(), stripeCheckoutSessionId = "cs_fake")) }
-            runCatching { Server.purchases.rest.modify.test(purchase._id, auth(user), modification { it.quantity assign 100 }) }
-            runCatching { Server.purchases.rest.deleteItem.test(purchase._id, auth(user), Unit) }
+            assertRefused { Server.purchases.rest.insert.test(auth(user), purchase.copy(_id = kotlin.uuid.Uuid.random(), stripeCheckoutSessionId = "cs_fake")) }
+            refusedOrIgnored { Server.purchases.rest.modify.test(purchase._id, auth(user), modification { it.quantity assign 100 }) }
+            refusedOrIgnored { Server.purchases.rest.deleteItem.test(purchase._id, auth(user), Unit) }
         }
         assertEquals(1, all(Server.purchases.info).single().quantity)
     }
@@ -106,8 +105,8 @@ class PermissionsTest {
     fun peopleManageThemselvesButNotTheirRole() = scenario {
         assertEquals(listOf(stranger._id), Server.users.rest.query.test(auth(stranger), Query()).map { it._id })
         Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.name assign "Not So Strange" })
-        runCatching { Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.role assign UserRole.Admin }) }
-        runCatching { Server.users.rest.modify.test(scanner._id, auth(stranger), modification { it.name assign "Hacked" }) }
+        refusedOrIgnored { Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.role assign UserRole.Admin }) }
+        refusedOrIgnored { Server.users.rest.modify.test(scanner._id, auth(stranger), modification { it.name assign "Hacked" }) }
 
         val users = all(Server.users.info).associateBy { it._id }
         assertEquals("Not So Strange", users.getValue(stranger._id).name)
