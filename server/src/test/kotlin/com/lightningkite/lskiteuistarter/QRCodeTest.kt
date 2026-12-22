@@ -36,7 +36,7 @@ class QRCodeTest {
         stripeCheckoutSessionId = sessionId,
         organizationId = Uuid.random(),
         quantity = 2,
-        customerEmail = com.lightningkite.EmailAddress("test@example.com"),
+        customerEmail = com.lightningkite.services.data.EmailAddress("test@example.com"),
         customerName = "Test User",
         amountTotal = 5000,
         currency = "usd",
@@ -46,7 +46,7 @@ class QRCodeTest {
     @Test
     fun generateAndVerifyRoundTrip() = testServer {
         val purchase = makePurchase()
-        val qrData = generateQRCode(purchase)
+        val qrData = generateQRData(purchase)
         val verified = verifyQRSignature(qrData)
 
         assertNotNull(verified, "Valid QR code should verify successfully")
@@ -56,7 +56,7 @@ class QRCodeTest {
     @Test
     fun compactFormat() = testServer {
         val purchase = makePurchase()
-        val qrData = generateQRCode(purchase)
+        val qrData = generateQRData(purchase)
 
         // Should be two base64url parts separated by a dot
         val parts = qrData.split('.')
@@ -69,7 +69,7 @@ class QRCodeTest {
     @Test
     fun tamperedPurchaseIdRejected() = testServer {
         val purchase = makePurchase()
-        val qrData = generateQRCode(purchase)
+        val qrData = generateQRData(purchase)
         val parts = qrData.split('.')
 
         // Replace UUID part with a different UUID's bytes
@@ -87,7 +87,7 @@ class QRCodeTest {
     @Test
     fun tamperedSignatureRejected() = testServer {
         val purchase = makePurchase()
-        val qrData = generateQRCode(purchase)
+        val qrData = generateQRData(purchase)
         val parts = qrData.split('.')
 
         val tampered = "${parts[0]}.AAAAAAAAAAAAAAAA"
@@ -104,8 +104,8 @@ class QRCodeTest {
 
     @Test
     fun differentPurchasesGetDifferentQRCodes() = testServer {
-        val qr1 = generateQRCode(makePurchase(sessionId = "cs_a"))
-        val qr2 = generateQRCode(makePurchase(sessionId = "cs_b"))
+        val qr1 = generateQRData(makePurchase(sessionId = "cs_a"))
+        val qr2 = generateQRData(makePurchase(sessionId = "cs_b"))
 
         assertTrue(qr1 != qr2, "Different purchases should produce different QR codes")
     }

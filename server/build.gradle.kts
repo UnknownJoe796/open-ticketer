@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.services.email.javasmtp)
     implementation(libs.services.files.s3)
     implementation(libs.kotliner.cli)
+    implementation(libs.aws.signin)
 
     // by Claude - Open Ticketer dependencies
     implementation("com.stripe:stripe-java:31.4.1")

@@ -60,11 +60,23 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
             .find(condition { it.eventId eq eventId }).toList()
         val totalSold = existingPurchases.sumOf { it.quantity }
         if (totalSold + quantity > event.ticketLimit) {
-            val remaining = event.ticketLimit - totalSold
-            return@HttpHandler HttpResponse.plainText(
-                "Ticket limit exceeded. Only $remaining ticket(s) remaining for this event.",
-                HttpStatus(409)
-            )
+            val remaining = (event.ticketLimit - totalSold).coerceAtLeast(0)
+            val soldOutUrl = event.soldOutUrl
+            return@HttpHandler if (soldOutUrl != null) {
+                val separator = if ("?" in soldOutUrl) "&" else "?"
+                HttpResponse(
+                    status = HttpStatus.SeeOther,
+                    headers = HttpHeaders(HttpHeader.Location to "$soldOutUrl${separator}remaining=$remaining"),
+                )
+            } else if (remaining == 0) {
+                messagePage(HttpStatus(409), "Sold Out", "Tickets for ${event.name} are sold out.")
+            } else {
+                messagePage(
+                    HttpStatus(409),
+                    "Only $remaining Left",
+                    "There aren't $quantity tickets left for ${event.name}. Please go back and choose a smaller number."
+                )
+            }
         }
 
         // 5. Fetch active Stripe prices for this product
@@ -161,16 +173,18 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                         .setLabel(
                             SessionCreateParams.CustomField.Label.builder()
                                 .setType(SessionCreateParams.CustomField.Label.Type.CUSTOM)
-                                .setCustom("Where did you hear about us?")
+                                .setCustom("How did you hear about this event?")
                                 .build()
                         )
                         .setDropdown(
                             SessionCreateParams.CustomField.Dropdown.builder()
                                 .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("From a friend").setValue("friend").build())
-                                .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Social media").setValue("socialmedia").build())
+                                .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Instagram").setValue("instagram").build())
+                                .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Facebook").setValue("facebook").build())
                                 .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Google search").setValue("googlesearch").build())
                                 .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Poster").setValue("poster").build())
-                                .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Ren Faire Flyers").setValue("renfaire").build())
+                                .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("EventBrite").setValue("eventbrite").build())
+                                .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Past Customer").setValue("past").build())
                                 .addOption(SessionCreateParams.CustomField.Dropdown.Option.builder().setLabel("Other").setValue("other").build())
                                 .build()
                         )
@@ -249,35 +263,42 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
             }
 
             // Fallback: simple HTML thank-you page
-            HttpResponse.html {
-                head {
-                    title { +"Purchase Complete" }
-                    style {
-                        unsafe {
-                            +"""
-                            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-                                   display: flex; justify-content: center; align-items: center;
-                                   min-height: 100vh; margin: 0; background: #f5f5f5; }
-                            .card { background: white; padding: 3rem; border-radius: 12px;
-                                    box-shadow: 0 2px 8px rgba(0,0,0,0.1); text-align: center; max-width: 480px; }
-                            h1 { color: #333; margin-bottom: 1rem; }
-                            p { color: #666; line-height: 1.6; }
-                            """.trimIndent()
-                        }
-                    }
-                }
-                body {
-                    div("card") {
-                        h1 { +"Thank You!" }
-                        p { +"Your purchase is complete. Your receipt and ticket will be emailed to you shortly." }
-                    }
-                }
-            }
+            messagePage(
+                HttpStatus.OK,
+                "Thank You!",
+                "Your purchase is complete. Your receipt and ticket will be emailed to you shortly."
+            )
         } catch (e: Exception) {
             HttpResponse.plainText(
                 "Error retrieving receipt: ${e.message}",
                 HttpStatus.InternalServerError
             )
+        }
+    }
+
+    private fun messagePage(status: HttpStatus, heading: String, message: String) = HttpResponse.html(status) {
+        head {
+            title { +heading }
+            meta(name = "viewport", content = "width=device-width, initial-scale=1")
+            style {
+                unsafe {
+                    +"""
+                    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                           display: flex; justify-content: center; align-items: center;
+                           min-height: 100vh; margin: 0; background: #f5f5f5; }
+                    .card { background: white; padding: 3rem; border-radius: 12px;
+                            box-shadow: 0 2px 8px rgba(0,0,0,0.1); text-align: center; max-width: 480px; }
+                    h1 { color: #333; margin-bottom: 1rem; }
+                    p { color: #666; line-height: 1.6; }
+                    """.trimIndent()
+                }
+            }
+        }
+        body {
+            div("card") {
+                h1 { +heading }
+                p { +message }
+            }
         }
     }
 }

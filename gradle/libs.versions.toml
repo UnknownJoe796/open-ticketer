@@ -14,9 +14,11 @@ lightningServer = "5.0.3-13"
 lightningServerKiteui = "9.0.0-prerelease-182"
 serviceAbstractions = "1.0.2-17"
 shadow = "8.1.1"
+awsVersion = "2.55.5"
 
 [libraries]
 csvDurable = { module = "com.lightningkite:kotlinx-serialization-csv-durable", version = { ref = "kotlinxSerializationCsvDurable" } }
+aws-signin = { module = "software.amazon.awssdk:signin", version.ref = "awsVersion" }
 kiteui = { module = "com.lightningkite.kiteui:library", version = { ref = "kiteui" } }
 kiteui-camera = { module = "com.lightningkite.kiteui:library-camera", version = { ref = "kiteui" } }
 lightningServer-core = { module = "com.lightningkite.lightningserver:core", version = { ref = "lightningServer" } }

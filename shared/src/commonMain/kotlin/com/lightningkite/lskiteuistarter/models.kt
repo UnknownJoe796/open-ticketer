@@ -113,6 +113,8 @@ data class EventWithTickets(
     val image: ServerFile? = null,
     val ticketLimit: Int = Int.MAX_VALUE,
     val taxRateId: String? = null,
+    @Description("Full URL buyers are sent to when there aren't enough tickets left.  '?remaining=N' is added to it.")
+    val soldOutUrl: String? = null,
 ): HasId<String>
 
 @Serializable
