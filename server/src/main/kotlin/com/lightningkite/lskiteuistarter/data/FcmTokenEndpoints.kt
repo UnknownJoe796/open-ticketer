@@ -21,6 +21,7 @@ import com.lightningkite.services.database.deleteOneById
 import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.get
 import com.lightningkite.services.database.or
+import com.lightningkite.services.database.updateRestrictions
 import com.lightningkite.services.notifications.Notification
 import com.lightningkite.services.notifications.NotificationData
 
@@ -35,6 +36,9 @@ object FcmTokenEndpoints : ServerBuilder() {
                 create = admin or mine,
                 read = admin or mine,
                 update = admin or mine,
+                updateRestrictions = updateRestrictions {
+                    it.user.requires(admin)
+                },
                 delete = admin or mine,
             )
         })

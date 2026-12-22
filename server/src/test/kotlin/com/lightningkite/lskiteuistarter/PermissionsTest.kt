@@ -157,6 +157,16 @@ class PermissionsTest {
     }
 
     @Test
+    fun aDeviceBelongsToWhoeverRegisteredIt() = scenario {
+        suspend fun owner() = all(Server.fcmTokens.info).single().user
+        Server.fcmTokens.registerEndpoint.test(auth(stranger), "token")
+        refusedOrIgnored { Server.fcmTokens.rest.modify.test("token", auth(stranger), Modification { it.user assign scanner._id }) }
+        assertEquals(stranger._id, owner())
+        Server.fcmTokens.registerEndpoint.test(auth(scanner), "token") // someone else signs in on the same phone
+        assertEquals(scanner._id, owner())
+    }
+
+    @Test
     fun guestsAnswerTheSurveyAndAdminsReadIt() = scenario {
         Server.surveys.submit.test(
             null, SubmitSurveyInput(
