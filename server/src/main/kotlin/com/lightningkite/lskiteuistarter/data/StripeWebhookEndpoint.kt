@@ -31,23 +31,19 @@ object StripeWebhookEndpoint : ServerBuilder() {
             return@HttpHandler HttpResponse.plainText("Missing Stripe-Signature header", HttpStatus.BadRequest)
 
         try {
-            // Try all configured webhook secrets to find the matching one
-            val configs = Server.stripeConfig.info.table().find(Condition.Always).toList()
-
+            // The secret that signed the call tells whose Stripe account it is about.
+            // Organizations that share an account share the secret too.
             var event: Event? = null
-            var matchedConfig: StripeConfig? = null
-
-            for (config in configs) {
+            val organizations = Server.stripeConfig.info.table().find(Condition.Always).toList().filter { config ->
                 try {
                     event = Webhook.constructEvent(bodyText, signature, config.webhookSecret)
-                    matchedConfig = config
-                    break
+                    true
                 } catch (e: Exception) {
-                    continue
+                    false
                 }
             }
 
-            if (event == null || matchedConfig == null) {
+            if (event == null) {
                 return@HttpHandler HttpResponse.plainText(
                     "Invalid signature for all configured webhook secrets",
                     HttpStatus.Unauthorized
@@ -56,7 +52,7 @@ object StripeWebhookEndpoint : ServerBuilder() {
 
             when (event.type) {
                 "checkout.session.completed", "checkout.session.async_payment_succeeded" ->
-                    handleCheckoutSessionCompleted(event, matchedConfig)
+                    handleCheckoutSessionCompleted(event, organizations)
                 else -> println("Unhandled event type: ${event.type}")
             }
 
@@ -72,7 +68,7 @@ object StripeWebhookEndpoint : ServerBuilder() {
     }
 
     context(_: ServerRuntime)
-    private suspend fun handleCheckoutSessionCompleted(event: Event, config: StripeConfig) {
+    private suspend fun handleCheckoutSessionCompleted(event: Event, organizations: List<StripeConfig>) {
         val deserializer = event.dataObjectDeserializer
         val session = if (deserializer.`object`.isPresent) {
             deserializer.`object`.get() as? Session
@@ -90,7 +86,16 @@ object StripeWebhookEndpoint : ServerBuilder() {
         // Bank payments take days.  Stripe sends async_payment_succeeded once the money arrives.
         if (session.paymentStatus == "unpaid") return
 
-        config.recordPurchase(session)
+        var problem: Exception? = null
+        for (config in organizations) {
+            try {
+                config.recordPurchase(session)
+                return
+            } catch (e: Exception) {
+                problem = e
+            }
+        }
+        throw problem!!
     }
 }
 
@@ -112,7 +117,8 @@ suspend fun StripeConfig.recordPurchase(session: Session) {
         ?: throw UnrecordableCheckoutException("Session ${session.id} has no valid customer email")
 
     val eventId = firstItem.price.product
-    if (Server.events.info.table().get(eventId) == null) {
+    val event = Server.events.info.table().get(eventId)
+    if (event == null) {
         Server.events.info.table().insertOne(
             EventWithTickets(
                 _id = eventId,
@@ -120,6 +126,8 @@ suspend fun StripeConfig.recordPurchase(session: Session) {
                 name = firstItem.description ?: "Unknown Event",
             )
         )
+    } else if (event.organizationId != organizationId) {
+        throw UnrecordableCheckoutException("Session ${session.id} is for $eventId, which belongs to another organization")
     }
 
     Server.purchases.info.table().insertOne(

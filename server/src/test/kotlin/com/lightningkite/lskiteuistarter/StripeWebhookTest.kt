@@ -151,6 +151,32 @@ class StripeWebhookTest {
     }
 
     @Test
+    fun aSaleGoesToTheOrganizationThatRunsTheEvent() = scenario {
+        // Both organizations use one Stripe account.
+        Server.stripeConfig.setKey.test(auth(systemAdmin), SetStripeKeyInput(otherOrg._id, apiKey, webhookSecret))
+        save(Server.events.info, event.copy(_id = "prod_other", organizationId = otherOrg._id))
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_x", 1, product = "prod_other"))))
+        complete(CheckoutSession("cs_2", listOf(LineItem("price_single", 1))))
+        stripe.sessions += CheckoutSession("cs_3", listOf(LineItem("price_x", 1, product = "prod_other")))
+        stripe.sessions += CheckoutSession("cs_4", listOf(LineItem("price_single", 1)))
+        syncStripe()
+
+        val sellers = all(Server.purchases.info).associate { it.stripeCheckoutSessionId to it.organizationId }
+        assertEquals(mapOf("cs_1" to otherOrg._id, "cs_2" to org._id, "cs_3" to otherOrg._id, "cs_4" to org._id), sellers)
+        assertEquals(4, emails.size)
+    }
+
+    @Test
+    fun salesFromAnotherAccountDoNotCountAgainstTheEvent() = scenario {
+        Server.stripeConfig.setKey.test(auth(systemAdmin), SetStripeKeyInput(otherOrg._id, "sk_test_other", "whsec_other"))
+        val session = CheckoutSession("cs_1", listOf(LineItem("price_x", 10)))
+        stripe.sessions += session
+        val body = FakeStripe.event(session)
+        webhook(body, FakeStripe.sign(body, "whsec_other"))
+        assertTrue(all(Server.purchases.info).isEmpty())
+    }
+
+    @Test
     fun otherEventTypesAreAcceptedAndIgnored() = scenario {
         val body = FakeStripe.event(CheckoutSession("cs_1", emptyList()), type = "checkout.session.expired")
         assertEquals(HttpStatus.OK, webhook(body).status)
