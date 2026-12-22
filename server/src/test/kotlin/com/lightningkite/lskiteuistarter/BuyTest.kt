@@ -98,6 +98,14 @@ class BuyTest {
     }
 
     @Test
+    fun hugeQuantitiesAreRefusedLikeOthers() = scenario {
+        stripe.price("price_single", 2500)
+        purchase(quantity = 8)
+        assertEquals(HttpStatus(409), buy("event" to event._id, "quantity" to "${Int.MAX_VALUE}").status)
+        assertTrue(stripe.requests.isEmpty())
+    }
+
+    @Test
     fun aPackThatHoldsMoreThanIsLeftIsNotSold() = scenario {
         stripe.price("price_four", 8000, ticketCount = 4)
         purchase(quantity = 7)

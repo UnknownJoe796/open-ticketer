@@ -104,6 +104,12 @@ class BinPackingTest {
     }
 
     @Test
+    fun hugeQuantity() {
+        val result = computeCheckoutLineItems(listOf(PriceOption("four", 4, 8000, stripeQuantityMultiplier = 4)), Int.MAX_VALUE)
+        assertEquals(1L shl 31, result.sumOf { it.quantity })
+    }
+
+    @Test
     fun zeroQuantity() {
         assertTrue(computeCheckoutLineItems(listOf(PriceOption("p", 1, 5000)), 0).isEmpty())
     }

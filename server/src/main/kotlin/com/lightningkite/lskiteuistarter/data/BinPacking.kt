@@ -85,6 +85,6 @@ fun computeCheckoutLineItems(prices: List<PriceOption>, quantity: Int): List<Che
     val priceMap = prices.associateBy { it.priceId }
     return lineItems.map { (priceId, packCount) ->
         val multiplier = priceMap[priceId]?.stripeQuantityMultiplier ?: 1
-        CheckoutLineItem(priceId, (packCount * multiplier).toLong())
+        CheckoutLineItem(priceId, packCount.toLong() * multiplier)
     }
 }

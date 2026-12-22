@@ -58,8 +58,8 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
         // 4. Enforce ticket limit — sum existing purchases for this event
         val existingPurchases = Server.purchases.info.table()
             .find(Purchase.eventId eq eventId).toList()
-        val totalSold = existingPurchases.sumOf { it.quantity }
-        fun refusalToSell(tickets: Int): HttpResponse? {
+        val totalSold = existingPurchases.sumOf { it.quantity.toLong() }
+        fun refusalToSell(tickets: Long): HttpResponse? {
             if (totalSold + tickets <= event.ticketLimit) return null
             val remaining = (event.ticketLimit - totalSold).coerceAtLeast(0)
             val soldOutUrl = event.soldOutUrl
@@ -69,18 +69,18 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                     status = HttpStatus.SeeOther,
                     headers = HttpHeaders(HttpHeader.Location to "$soldOutUrl${separator}remaining=$remaining"),
                 )
-            } else if (remaining == 0) {
+            } else if (remaining == 0L) {
                 messagePage(HttpStatus(409), "Sold Out", "Tickets for ${event.name} are sold out.")
             } else {
                 messagePage(
                     HttpStatus(409),
                     "Only $remaining Left",
-                    if (tickets == quantity) "There aren't $quantity tickets left for ${event.name}. Please go back and choose a smaller number."
+                    if (tickets == quantity.toLong()) "There aren't $quantity tickets left for ${event.name}. Please go back and choose a smaller number."
                     else "Tickets for ${event.name} come in packs, so getting $quantity means buying $tickets. There aren't that many left."
                 )
             }
         }
-        refusalToSell(quantity)?.let { return@HttpHandler it }
+        refusalToSell(quantity.toLong())?.let { return@HttpHandler it }
 
         // 5. Fetch active Stripe prices for this product
         val priceParams = PriceListParams.builder()
@@ -127,7 +127,7 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
         // Packs can hold more tickets than were asked for.
         val ticketsSold = lineItems.sumOf { item ->
             val price = priceOptions.first { it.priceId == item.priceId }
-            item.quantity.toInt() / price.stripeQuantityMultiplier * price.ticketCount
+            item.quantity / price.stripeQuantityMultiplier * price.ticketCount
         }
         refusalToSell(ticketsSold)?.let { return@HttpHandler it }
 
