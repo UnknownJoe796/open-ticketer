@@ -91,6 +91,17 @@ class PermissionsTest {
     }
 
     @Test
+    fun membersSeeTheirOrganizationsPurchases() = scenario {
+        val purchase = purchase(quantity = 1)
+        for (user in listOf(scanner, orgAdmin, systemAdmin))
+            assertEquals(listOf(purchase._id), Server.purchases.rest.query.test(auth(user), Query()).map { it._id })
+        for (user in listOf(stranger, otherScanner)) {
+            assertEquals(emptyList(), Server.purchases.rest.query.test(auth(user), Query()))
+            assertRefused { Server.purchases.rest.detail.test(purchase._id, auth(user), Unit) }
+        }
+    }
+
+    @Test
     fun purchasesComeOnlyFromStripe() = scenario {
         val purchase = purchase(quantity = 1)
         for (user in listOf(stranger, scanner, orgAdmin)) {

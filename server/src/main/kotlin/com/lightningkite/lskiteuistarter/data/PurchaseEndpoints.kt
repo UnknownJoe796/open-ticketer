@@ -1,7 +1,6 @@
 // by Claude - Purchase endpoints with email triggering via signals
 package com.lightningkite.lskiteuistarter.data
 
-import com.lightningkite.lightningserver.ForbiddenException
 import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
@@ -31,6 +30,7 @@ import com.lightningkite.lskiteuistarter.utils.ticketEmailHtml
 import com.lightningkite.services.data.MediaType
 import com.lightningkite.services.data.TypedData
 import com.lightningkite.services.database.*
+import kotlinx.coroutines.flow.toList
 import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 
@@ -44,11 +44,15 @@ object PurchaseEndpoints : ServerBuilder() {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
             val systemAdmin = if (isSystemAdmin) Condition.Always else Condition.Never
 
+            val organizations = Server.memberships.info.table()
+                .find(OrganizationMembership.userId eq auth.id)
+                .toList()
+                .map { it.organizationId }
+
             // Purchases are read-only for org members (created by webhook/sync only)
-            // Allow reading all purchases (will filter by org membership in handlers)
             ModelPermissions(
                 create = systemAdmin, // Only system can create via webhook/sync
-                read = Condition.Always, // Will filter by org membership
+                read = systemAdmin or (Purchase.organizationId inside organizations),
                 update = systemAdmin,
                 delete = systemAdmin,
             )
@@ -74,12 +78,6 @@ object PurchaseEndpoints : ServerBuilder() {
         auth = UserAuth.require(),
         implementation = { _: Unit ->
             val purchase = info.table(this).get(route.arg1) ?: throw NotFoundException()
-            val isMember = Server.memberships.info.table().findOne(
-                (OrganizationMembership.organizationId eq purchase.organizationId) and (OrganizationMembership.userId eq auth.id)
-            ) != null
-            if (!isMember && auth.userRole() < UserRole.Admin) {
-                throw ForbiddenException("Only the organization's members can resend its tickets")
-            }
             generateAndSendTicket(purchase)
         }
     )
