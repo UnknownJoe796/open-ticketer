@@ -1,6 +1,10 @@
 package com.lightningkite.lskiteuistarter
 
+import com.lightningkite.lightningserver.auth.GrantedScope
+import com.lightningkite.lightningserver.http.HttpHeaders
 import com.lightningkite.lightningserver.http.HttpStatus
+import com.lightningkite.lightningserver.runtime.test.execute
+import com.lightningkite.lightningserver.runtime.test.test
 import com.lightningkite.lightningserver.typed.test
 import com.lightningkite.lskiteuistarter.FakeStripe.CheckoutSession
 import com.lightningkite.lskiteuistarter.FakeStripe.LineItem
@@ -10,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -171,5 +176,19 @@ class StripeWebhookTest {
 
         assertFails { Server.purchases.resendTicket.test(purchase._id, auth(stranger), Unit) }
         assertEquals(2, emails.size)
+    }
+
+    @Test
+    fun theTicketPageShowsItsCodeInABrowser() = scenario {
+        val purchase = purchase(quantity = 1)
+        val accessToken = execute {
+            val (_, refreshToken) = UserAuth.session.newSession(subjectId = orgAdmin._id, scopes = setOf(GrantedScope.root))
+            UserAuth.session.tokenSimple.test(null, refreshToken.string)
+        }
+        val page = Server.purchases.viewTicketEmail.test(purchase._id, headers = HttpHeaders("Authorization" to "Bearer $accessToken"))
+        assertEquals(HttpStatus.OK, page.status)
+        val html = page.body!!.text()
+        assertFalse("cid:" in html, "cid: addresses only work inside an email")
+        assertContains(html, "data:image/png;base64,")
     }
 }

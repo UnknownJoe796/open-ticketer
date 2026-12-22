@@ -1,6 +1,6 @@
 package com.lightningkite.lskiteuistarter.utils
 
-import com.lightningkite.lightningserver.files.fileObject
+import com.lightningkite.lightningserver.files.externalFile
 import com.lightningkite.lightningserver.runtime.ServerRuntime
 import com.lightningkite.lskiteuistarter.*
 import com.lightningkite.services.data.MediaType
@@ -17,7 +17,6 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.format.optional
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
-import org.joda.time.format.DateTimeFormat
 
 private const val qrFilename = "ticket-qr.png"
 private const val eventFilename = "event.png"
@@ -39,7 +38,7 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
         subject = "Your Ticket - $eventName",
         to = listOf(EmailAddressWithName(purchase.customerEmail, purchase.customerName)),
         html = {
-            ticketEmailHtml(event, purchase)
+            ticketEmailHtml(event, purchase, qrImageUrl = "cid:$qrFilename", eventImageUrl = "cid:$eventFilename")
         },
         attachments = listOfNotNull(
             Email.Attachment(
@@ -47,7 +46,7 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
                 filename = qrFilename,
                 typedData = TypedData.bytes(qrImage, MediaType.Image.PNG)
             ),
-            event?.image?.fileObject?.get()?.let {
+            event?.image?.externalFile?.get()?.let {
                 Email.Attachment(
                     inline = true,
                     filename = eventFilename,
@@ -66,7 +65,9 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
 
 fun HTML.ticketEmailHtml(
     event: EventWithTickets?,
-    purchase: Purchase
+    purchase: Purchase,
+    qrImageUrl: String,
+    eventImageUrl: String?,
 ) {
     emailBase {
         // Personalized greeting
@@ -76,9 +77,7 @@ fun HTML.ticketEmailHtml(
         )
 
         // Hero event image
-        event?.image?.let {
-            heroImage("cid:$eventFilename", event.name)
-        }
+        if (event?.image != null && eventImageUrl != null) heroImage(eventImageUrl, event.name)
 
         // Event name
         header(event?.name ?: "Your Event")
@@ -100,7 +99,7 @@ fun HTML.ticketEmailHtml(
         // QR code section
         subheader("Your Ticket")
         note("Present this QR code at the door for entry.")
-        inlineImage("cid:$qrFilename", "Ticket QR Code", "250px", "250px")
+        inlineImage(qrImageUrl, "Ticket QR Code", "250px", "250px")
     }
 }
 

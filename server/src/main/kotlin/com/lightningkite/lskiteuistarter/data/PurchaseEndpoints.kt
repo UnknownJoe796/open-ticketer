@@ -7,6 +7,7 @@ import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
 import com.lightningkite.lightningserver.deprecations.path1
+import com.lightningkite.lightningserver.files.externalFile
 import com.lightningkite.lightningserver.html
 import com.lightningkite.lightningserver.http.HttpHandler
 import com.lightningkite.lightningserver.http.HttpResponse
@@ -30,6 +31,7 @@ import com.lightningkite.lskiteuistarter.utils.ticketEmailHtml
 import com.lightningkite.services.data.MediaType
 import com.lightningkite.services.data.TypedData
 import com.lightningkite.services.database.*
+import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 
 object PurchaseEndpoints : ServerBuilder() {
@@ -104,15 +106,13 @@ object PurchaseEndpoints : ServerBuilder() {
     val viewTicketEmail = path.arg<Uuid>("id").path("view-ticket").get bind HttpHandler {
         val purchase = info.table(it.access(UserAuth.require())).get(it.path.arg1) ?: throw NotFoundException()
         val event = Server.events.info.table().get(purchase.eventId)
+        val qrImage = Base64.encode(generateQRImage(generateQRData(purchase)))
         HttpResponse.html {
-            ticketEmailHtml(event, purchase)
+            ticketEmailHtml(event, purchase, qrImageUrl = "data:image/png;base64,$qrImage", eventImageUrl = event?.image?.externalFile?.signedUrl)
         }
     }
     val viewTicketQr = path.arg<Uuid>("id").path("view-ticket-qr").get bind HttpHandler {
         val purchase = info.table(it.access(UserAuth.require())).get(it.path.arg1) ?: throw NotFoundException()
-        val event = Server.events.info.table().get(purchase.eventId)
-        val qrData = generateQRData(purchase)
-        val qrImage = generateQRImage(qrData)
-        HttpResponse(TypedData.bytes(qrImage, MediaType.Image.PNG))
+        HttpResponse(TypedData.bytes(generateQRImage(generateQRData(purchase)), MediaType.Image.PNG))
     }
 }
