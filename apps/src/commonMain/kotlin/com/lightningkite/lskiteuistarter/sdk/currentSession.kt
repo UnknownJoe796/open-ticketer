@@ -24,7 +24,8 @@ val currentSession: Reactive<UserSession?> = rememberSuspending {
     val self = try {
         authApi.userAuth.getSelf()
     } catch (e: LsErrorException) {
-        if (e.error.http == 401) return@rememberSuspending null
+        // Expired or damaged sessions and deleted accounts all mean signing in again.  Other errors may pass.
+        if (e.error.http in setOf(400, 401, 403, 404)) return@rememberSuspending null
         throw e
     }
     UserSession(

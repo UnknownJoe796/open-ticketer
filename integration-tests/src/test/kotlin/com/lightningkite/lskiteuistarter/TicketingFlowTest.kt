@@ -1,11 +1,14 @@
 package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.kiteui.testing.UiTestScope
+import com.lightningkite.lightningserver.auth.GrantedScope
 import com.lightningkite.lightningserver.runtime.ServerRuntime
 import com.lightningkite.lightningserver.runtime.test.execute
+import com.lightningkite.lskiteuistarter.sdk.sessionToken
 import com.lightningkite.lskiteuistarter.utils.generateQRData
 import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.deleteOneById
 import com.lightningkite.services.database.insertOne
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
@@ -159,15 +162,17 @@ class TicketingFlowTest {
             press("Check In (1)")
             waitForText("Confirm Check-In")
 
-            server.execute {
-                Server.redemptions.info.table().insertOne(
-                    TicketRedemption(eventId = event._id, purchaseId = purchase._id, quantityRedeemed = 3, scannedByUserId = scanner._id, scannedByName = "Other Door")
-                )
-            }
+            val otherDoor = TicketRedemption(eventId = event._id, purchaseId = purchase._id, quantityRedeemed = 3, scannedByUserId = scanner._id, scannedByName = "Other Door")
+            server.execute { Server.redemptions.info.table().insertOne(otherDoor) }
             press("Confirm Check-In")
             delay(1000)
             assertEquals(emptyList(), findAll("Check-In Complete!"))
-            assertEquals(listOf(3), server.execute { Server.redemptions.info.table().find(Condition.Always).toList() }.map { it.quantityRedeemed })
+            assertEquals(listOf(otherDoor), server.execute { Server.redemptions.info.table().find(Condition.Always).toList() })
+
+            // The same button works once the ticket is free again.
+            server.execute { Server.redemptions.info.table().deleteOneById(otherDoor._id) }
+            press("Confirm Check-In")
+            waitForText("Check-In Complete!")
         }
     }
 
@@ -182,5 +187,25 @@ class TicketingFlowTest {
             val address = AutoRoutes.render(page)!!.urlLikePath
             assertEquals(page::class, AutoRoutes.parse(address)?.let { it::class }, address.render())
         }
+    }
+
+    @Test
+    fun someoneWhoseAccountWasDeletedIsAskedToSignIn() = integrationTest(
+        initialPage = LandingPage(),
+        setup = {
+            val gone = createUser("Gone Already")
+            sessionToken set UserAuth.session.newSession(subjectId = gone._id, scopes = setOf(GrantedScope.root)).second.string
+            Server.users.info.table().deleteOneById(gone._id)
+        },
+    ) {
+        waitForText("Sign in to get started")
+    }
+
+    @Test
+    fun someoneWithADamagedSessionIsAskedToSignIn() = integrationTest(
+        initialPage = LandingPage(),
+        setup = { sessionToken set "damaged" },
+    ) {
+        waitForText("Sign in to get started")
     }
 }

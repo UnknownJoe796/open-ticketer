@@ -115,7 +115,7 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
                         onClick {
                             val p = purchase.await() ?: return@onClick
                             val qrData = p.qrCodeData
-                                ?: throw PlainTextException("This purchase has no ticket yet, because its email could not be sent.")
+                                ?: throw PlainTextException("This purchase has no ticket yet. Its ticket needs to be sent first.")
                             context.pageNavigator.navigate(CheckInPage(p.organizationId, qrData))
                         }
                     }
