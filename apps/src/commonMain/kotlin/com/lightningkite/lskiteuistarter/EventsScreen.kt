@@ -27,13 +27,13 @@ class EventsListPage(val organizationId: Uuid) : Page {
     override fun ElementWriter.CanAddTheme.render() {
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         // ModelCache query: cached, reactive, and shows loading/error states automatically.
         val events = remember {
-            currentSessionNotNull().eventWithTickets.list(
-                Query(condition { it.organizationId.eq(organizationId) })
+            currentSessionNotNull().eventWithTickets.query(
+                Query(EventWithTickets.organizationId eq organizationId)
             )()
         }
 
@@ -41,12 +41,12 @@ class EventsListPage(val organizationId: Uuid) : Page {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Events")
                 button {
                     icon({ Icon.add }, "Create")
-                    onClick { pageNavigator.navigate(CreateEventPage(organizationId)) }
+                    onClick { context.pageNavigator.navigate(CreateEventPage(organizationId)) }
                 }
             }
 
@@ -55,11 +55,11 @@ class EventsListPage(val organizationId: Uuid) : Page {
                     text("No events yet")
                     button {
                         text("Create Event")
-                        onClick { pageNavigator.navigate(CreateEventPage(organizationId)) }
+                        onClick { context.pageNavigator.navigate(CreateEventPage(organizationId)) }
                     }
                 }
 
-                forEach(events) { event ->
+                colOfExpensive(events) { event ->
                     card.col {
                         bold.text(event.name)
                         subtext("Product ID: ${event._id}")
@@ -84,14 +84,14 @@ class CreateEventPage(val organizationId: Uuid) : Page {
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         col {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Create Event")
                 space()
@@ -136,7 +136,7 @@ class CreateEventPage(val organizationId: Uuid) : Page {
                         val limit = ticketLimit.value.trim().toIntOrNull() ?: Int.MAX_VALUE
                         val session = currentSession.await() ?: throw PlainTextException("Not logged in")
 
-                        session.eventWithTickets.add(
+                        session.eventWithTickets.insert(
                             EventWithTickets(
                                 _id = productId,
                                 organizationId = organizationId,
@@ -144,7 +144,7 @@ class CreateEventPage(val organizationId: Uuid) : Page {
                                 ticketLimit = limit,
                             )
                         )
-                        pageNavigator.goBack()
+                        context.pageNavigator.goBack()
                     }
                 }
 

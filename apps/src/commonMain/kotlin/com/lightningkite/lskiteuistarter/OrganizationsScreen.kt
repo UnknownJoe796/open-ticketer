@@ -29,16 +29,16 @@ class OrganizationsPage : Page {
     override fun ElementWriter.CanAddTheme.render() {
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         val memberships = remember {
             val s = currentSessionNotNull()
-            s.organizationMemberships.list(Query(condition { it.userId.eq(s.userId) }))()
+            s.organizationMemberships.query(Query(OrganizationMembership.userId eq s.userId))()
         }
         // Server-side permissions restrict this to organizations the user may read.
         val organizations = remember {
-            currentSessionNotNull().organizations.list(Query())()
+            currentSessionNotNull().organizations.query(Query())()
         }
         // Pair each organization with the user's membership (if any) in one reactive pass.
         val orgRows = remember {
@@ -50,12 +50,12 @@ class OrganizationsPage : Page {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.navigate(HomePage()) }
+                    onClick { context.pageNavigator.navigate(HomePage()) }
                 }
                 centered.expanding.h2("Organizations")
                 button {
                     icon({ Icon.add }, "Create")
-                    onClick { pageNavigator.navigate(CreateOrganizationPage()) }
+                    onClick { context.pageNavigator.navigate(CreateOrganizationPage()) }
                 }
             }
 
@@ -64,11 +64,11 @@ class OrganizationsPage : Page {
                     text("No organizations yet")
                     button {
                         text("Create Organization")
-                        onClick { pageNavigator.navigate(CreateOrganizationPage()) }
+                        onClick { context.pageNavigator.navigate(CreateOrganizationPage()) }
                     }
                 }
 
-                forEach(orgRows) { (org, membership) ->
+                colOfExpensive(orgRows) { (org, membership) ->
                     card.col {
                         row {
                             expanding.col {
@@ -84,13 +84,13 @@ class OrganizationsPage : Page {
                             if (membership != null) {
                                 important.button {
                                     text("Scan Tickets")
-                                    onClick { pageNavigator.navigate(ScannerPage(org._id)) }
+                                    onClick { context.pageNavigator.navigate(ScannerPage(org._id)) }
                                 }
                             }
                             if (membership?.role == OrgRole.Admin) {
                                 button {
                                     text("Manage")
-                                    onClick { pageNavigator.navigate(OrganizationDetailsPage(org._id)) }
+                                    onClick { context.pageNavigator.navigate(OrganizationDetailsPage(org._id)) }
                                 }
                             }
                         }
@@ -108,25 +108,25 @@ class OrganizationDetailsPage(val organizationId: Uuid) : Page {
     override fun ElementWriter.CanAddTheme.render() {
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         val members = remember {
-            currentSessionNotNull().organizationMemberships.list(
-                Query(condition { it.organizationId.eq(organizationId) })
+            currentSessionNotNull().organizationMemberships.query(
+                Query(OrganizationMembership.organizationId eq organizationId)
             )()
         }
         // Look up each member's user via the cache (requests are batched into one query).
         val memberRows = remember {
             val s = currentSessionNotNull()
-            members().map { m -> m to s.users[m.userId]() }
+            members().map { m -> m to s.users.ref(m.userId)() }
         }
 
         col {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Organization Details")
                 space()
@@ -138,15 +138,15 @@ class OrganizationDetailsPage(val organizationId: Uuid) : Page {
                     row {
                         important.button {
                             text("Scan Tickets")
-                            onClick { pageNavigator.navigate(ScannerPage(organizationId)) }
+                            onClick { context.pageNavigator.navigate(ScannerPage(organizationId)) }
                         }
                         button {
                             text("Manage Events")
-                            onClick { pageNavigator.navigate(EventsListPage(organizationId)) }
+                            onClick { context.pageNavigator.navigate(EventsListPage(organizationId)) }
                         }
                         button {
                             text("Configure Stripe")
-                            onClick { pageNavigator.navigate(StripeConfigPage(organizationId)) }
+                            onClick { context.pageNavigator.navigate(StripeConfigPage(organizationId)) }
                         }
                     }
                 }
@@ -156,13 +156,13 @@ class OrganizationDetailsPage(val organizationId: Uuid) : Page {
                         expanding.h4("Members")
                         button {
                             icon({ Icon.add }, "Add Member")
-                            onClick { pageNavigator.navigate(AddMemberPage(organizationId)) }
+                            onClick { context.pageNavigator.navigate(AddMemberPage(organizationId)) }
                         }
                     }
 
                     shownWhen { members().isEmpty() }.text("No members")
 
-                    forEach(memberRows) { (member, user) ->
+                    colOfExpensive(memberRows) { (member, user) ->
                         separator()
                         row {
                             expanding.col {
@@ -186,14 +186,14 @@ class CreateOrganizationPage : Page {
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         col {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Create Organization")
                 space()
@@ -218,8 +218,8 @@ class CreateOrganizationPage : Page {
 
                         val session = currentSession.await() ?: throw PlainTextException("Not logged in")
 
-                        val org = session.organizations.add(Organization(name = orgName))
-                        session.organizationMemberships.add(
+                        val org = session.organizations.insert(Organization(name = orgName))
+                        session.organizationMemberships.insert(
                             OrganizationMembership(
                                 organizationId = org._id,
                                 userId = session.userId,
@@ -227,7 +227,7 @@ class CreateOrganizationPage : Page {
                             )
                         )
 
-                        pageNavigator.navigate(OrganizationDetailsPage(org._id))
+                        context.pageNavigator.navigate(OrganizationDetailsPage(org._id))
                     }
                 }
             }
@@ -245,14 +245,14 @@ class AddMemberPage(val organizationId: Uuid) : Page {
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         col {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Add Member")
                 space()
@@ -290,7 +290,7 @@ class AddMemberPage(val organizationId: Uuid) : Page {
                                 role = role.value
                             )
                         )
-                        pageNavigator.goBack()
+                        context.pageNavigator.goBack()
                     }
                 }
             }
@@ -308,14 +308,14 @@ class StripeConfigPage(val organizationId: Uuid) : Page {
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         col {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Stripe Configuration")
                 space()
@@ -364,7 +364,7 @@ class StripeConfigPage(val organizationId: Uuid) : Page {
 
                         apiKey.value = "" // Clear sensitive data
                         webhookSecret.value = ""
-                        toast("Configuration saved successfully")
+                        context.toast("Configuration saved successfully")
                     }
                 }
 

@@ -26,17 +26,17 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
     override fun ElementWriter.CanAddTheme.render() {
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
-        val purchase = remember { currentSessionNotNull().purchases[purchaseId]() }
+        val purchase = remember { currentSessionNotNull().purchases.ref(purchaseId)() }
         val eventName = remember {
             val p = purchase() ?: return@remember ""
-            currentSessionNotNull().eventWithTickets[p.eventId]()?.name ?: "Unknown Event"
+            currentSessionNotNull().eventWithTickets.ref(p.eventId)()?.name ?: "Unknown Event"
         }
         val redemptions = remember {
-            currentSessionNotNull().ticketRedemptions.list(
-                Query(condition { it.purchaseId.eq(purchaseId) })
+            currentSessionNotNull().ticketRedemptions.query(
+                Query(TicketRedemption.purchaseId eq purchaseId)
             )()
         }
         val sortedRedemptions = remember { redemptions().sortedByDescending { it.scannedAt } }
@@ -47,7 +47,7 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Purchase Details")
                 space()
@@ -104,7 +104,7 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
 
                     centered.shownWhen { redemptions().isEmpty() }.text("No check-ins yet")
 
-                    forEach(sortedRedemptions) { redemption ->
+                    colOfExpensive(sortedRedemptions) { redemption ->
                         separator()
                         row {
                             col {
@@ -127,7 +127,7 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
                         centered.text("Check In")
                         onClick {
                             val p = purchase.await() ?: return@onClick
-                            pageNavigator.navigate(
+                            context.pageNavigator.navigate(
                                 CheckInPage(
                                     purchaseId = p._id,
                                     organizationId = p.organizationId,
@@ -158,14 +158,14 @@ class CheckInPage(
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         col {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Confirm Check-In")
                 space()
@@ -195,13 +195,13 @@ class CheckInPage(
                             val session = currentSession.await() ?: throw PlainTextException("Not logged in")
                             val user = session.api.userAuth.getSelf()
 
-                            session.ticketRedemptions.add(
+                            session.ticketRedemptions.insert(
                                 TicketRedemption(
                                     eventId = eventId,
                                     purchaseId = purchaseId,
                                     quantityRedeemed = quantity,
                                     scannedByUserId = session.userId,
-                                    scannedByName = user.name ?: "Unknown",
+                                    scannedByName = user.name,
                                     notes = notes.value.takeIf { it.isNotBlank() }
                                 )
                             )
@@ -212,7 +212,7 @@ class CheckInPage(
 
                     button {
                         centered.text("Cancel")
-                        onClick { pageNavigator.goBack() }
+                        onClick { context.pageNavigator.goBack() }
                     }
                 }
 
@@ -224,12 +224,12 @@ class CheckInPage(
 
                     button {
                         centered.text("Scan Another")
-                        onClick { pageNavigator.navigate(ScannerPage(organizationId)) }
+                        onClick { context.pageNavigator.navigate(ScannerPage(organizationId)) }
                     }
 
                     button {
                         centered.text("View Purchase")
-                        onClick { pageNavigator.navigate(PurchaseDetailsPage(purchaseId)) }
+                        onClick { context.pageNavigator.navigate(PurchaseDetailsPage(purchaseId)) }
                     }
                 }
             }

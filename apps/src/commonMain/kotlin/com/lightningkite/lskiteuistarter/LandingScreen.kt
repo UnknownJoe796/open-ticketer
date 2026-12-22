@@ -17,12 +17,11 @@ class LandingPage : Page, UseFullPage {
     override fun ElementWriter.CanAddTheme.render() {
         launch {
             if (currentSession.await() != null) {
-                pageNavigator.reset(HomePage())
+                context.pageNavigator.reset(HomePage())
             } else {
-                pageNavigator.reset(LoginPage())
+                context.pageNavigator.reset(LoginPage())
             }
         }
-        // KUI 8: alignment modifiers aren't available at the page root (CanAddTheme); wrap in a frame.
         frame { centered.activityIndicator() }
     }
 }

@@ -1,4 +1,3 @@
-// by Claude - Updated to use authComponent() DSL (AuthComponent2)
 package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.kiteui.Routable
@@ -18,7 +17,7 @@ class LoginPage : Page, UseFullPage {
     override val title: Reactive<String> get() = Constant("Login")
 
     override fun ElementWriter.CanAddTheme.render() {
-        val api = selectedApi.value.api
+        val api = apiOverride.value ?: selectedApi.value.api
 
         frame {
             centered.sizedBox(SizeConstraints(maxWidth = 40.rem)).scrolling.col {
@@ -35,7 +34,7 @@ class LoginPage : Page, UseFullPage {
                     ),
                 ) { token ->
                     sessionToken set token
-                    pageNavigator.reset(HomePage())
+                    context.pageNavigator.reset(HomePage())
                 }
             }
         }

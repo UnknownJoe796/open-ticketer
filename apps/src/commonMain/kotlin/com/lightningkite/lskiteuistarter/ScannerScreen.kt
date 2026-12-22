@@ -36,7 +36,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         // Shared verification logic. Invoked from the (non-suspending) camera callback and the
@@ -74,7 +74,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
             row {
                 button {
                     icon({ Icon.arrowBack }, "Back")
-                    onClick { pageNavigator.goBack() }
+                    onClick { context.pageNavigator.goBack() }
                 }
                 centered.expanding.h2("Scan Ticket")
                 space()
@@ -182,7 +182,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                         shownWhen { previousRedemptions().isNotEmpty() }.col {
                             separator()
                             bold.text("Previous Check-ins:")
-                            forEach(previousRedemptions) { redemption ->
+                            colOfExpensive(previousRedemptions) { redemption ->
                                 row {
                                     text("${redemption.quantityRedeemed}x by ${redemption.scannedByName}")
                                     expanding.space()
@@ -198,7 +198,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                         centered.text("Check In (1)")
                         onClick {
                             val purchase = scanResult.await()?.purchase ?: return@onClick
-                            pageNavigator.navigate(
+                            context.pageNavigator.navigate(
                                 CheckInPage(
                                     purchaseId = purchase._id,
                                     organizationId = organizationId,
@@ -213,7 +213,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                         centered.text("View Details")
                         onClick {
                             val purchase = scanResult.await()?.purchase ?: return@onClick
-                            pageNavigator.navigate(PurchaseDetailsPage(purchase._id))
+                            context.pageNavigator.navigate(PurchaseDetailsPage(purchase._id))
                         }
                     }
                 }

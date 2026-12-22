@@ -2,6 +2,7 @@ package com.lightningkite.lskiteuistarter.sdk
 
 import com.lightningkite.kiteui.reactive.PersistentProperty
 import com.lightningkite.lightningserver.networking.BulkFetcher
+import com.lightningkite.reactive.core.Signal
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration.Companion.seconds
 
@@ -9,25 +10,22 @@ import kotlin.time.Duration.Companion.seconds
 @Serializable
 enum class ApiOption(val apiName: String, val http: String, val ws: String) {
     Production(" ", "https://api.ticketer.ivieleague.com", "wss://ws.api.ticketer.ivieleague.com"),
-//    Staging("Staging", "https://", "wss://"),
-//    Dev("Dev", "https://", "wss://"),
     SameServer("Same Server", "/api", "/api"),
     Local("Local", "http://localhost:8080", "ws://localhost:8080"),
     ;
 
     val baseFetcher
-        get() = /*if (!debug) */BulkFetcher(
+        get() = BulkFetcher(
             httpBulk = "$http/meta/bulk",
             wsMultiplex = "$ws?path=/multiplex",
             pingTime = 30.seconds,
-        ) /*else ConnectivityFetcher(
-            http = http,
-            ws = ws,
-            pingTime = 30.seconds,
-        )*/
+        )
     val api get() = LiveApi(baseFetcher)
     fun next(): ApiOption = ApiOption.entries[(ordinal + 1) % ApiOption.entries.size]
 }
+
+/** In-process UI tests set this to an [Api] that talks to a test server.  Always null in production. */
+val apiOverride = Signal<Api?>(null)
 
 val selectedApi = PersistentProperty<ApiOption>("apiOption", getDefaultServerBackend())
 

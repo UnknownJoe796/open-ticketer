@@ -21,7 +21,7 @@ class HomePage : Page {
 
         reactive {
             if (currentSession() == null)
-                pageNavigator.reset(LandingPage())
+                context.pageNavigator.reset(LandingPage())
         }
 
         col {
@@ -34,7 +34,7 @@ class HomePage : Page {
                 separator()
                 important.button {
                     centered.text("Organizations")
-                    onClick { pageNavigator.navigate(OrganizationsPage()) }
+                    onClick { context.pageNavigator.navigate(OrganizationsPage()) }
                 }
             }
 
@@ -58,7 +58,7 @@ class HomePage : Page {
                     } catch (_: Exception) {
                     }
                     sessionToken set null
-                    pageNavigator.reset(LoginPage())
+                    context.pageNavigator.reset(LoginPage())
                 }
             }
         }

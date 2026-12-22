@@ -17,34 +17,29 @@ val sessionToken = PersistentProperty<String?>("sessionToken", null)
 
 val currentSession: Reactive<UserSession?> = rememberSuspending {
     val token = sessionToken() ?: return@rememberSuspending null
-    val api = selectedApi().api
+    val api = apiOverride() ?: selectedApi().api
 
-    val authApi = api.withHeaderCalculator(api.userAuth.accessToken(token))
-    try {
-        val self = authApi.userAuth.getSelf()
-
-        UserSession(
-            api = authApi,
-            userId = self._id,
-        )
-    } catch (e: Exception) {
-        println("FAILED")
-        e.printStackTrace()
-        null
+    val accessToken = api.userAuth.accessToken(token)
+    val authApi = api.withMetadata { set("Authorization", accessToken()) }
+    val self = try {
+        authApi.userAuth.getSelf()
+    } catch (e: LsErrorException) {
+        if (e.error.http == 401) return@rememberSuspending null
+        throw e
     }
+    UserSession(
+        api = authApi,
+        userId = self._id,
+    )
 }.also { currentSession ->
     AppScope.reactiveSuspending {
         val s = currentSession() ?: run {
-            println("Deregstering token logged out")
             deregisterToken()
             return@reactiveSuspending
         }
         suppressConnectivityIssues {
-            println("Starting register")
             fcmToken()?.takeIf { it.isNotEmpty() }?.let {
-                println("Registering token")
                 s.api.fcmToken.registerToken(it)
-                println("Registered token")
             }
         }
     }
@@ -62,15 +57,13 @@ val currentSessionNotNull = remember {
 }
 
 suspend fun deregisterToken() {
-    val api: Api = selectedApi().api
+    val api: Api = apiOverride() ?: selectedApi().api
     suppressConnectivityIssues {
         fcmToken()?.takeIf { it.isNotEmpty() }?.let { api.fcmToken.clearToken(it) }
     }
 }
 
 fun ExceptionHandlersTree.installLoggedOutErrors() {
-    // KUI 8: ExceptionToMessage no longer takes additionalCondition; return null from the
-    // converter to decline exceptions that don't match.
     this += ExceptionToMessage<LsErrorException>(priority = 3.0f) { exception ->
         if (exception.error.message != "Session has been terminated.") return@ExceptionToMessage null
         currentSessionFailed.invokeAll()
