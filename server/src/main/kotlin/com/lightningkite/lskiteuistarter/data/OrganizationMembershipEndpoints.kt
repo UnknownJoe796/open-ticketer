@@ -9,6 +9,7 @@ import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
 import com.lightningkite.lightningserver.http.post
 import com.lightningkite.lightningserver.typed.ApiHttpHandler
+import com.lightningkite.lightningserver.typed.ModelInfo
 import com.lightningkite.lightningserver.typed.ModelRestEndpoints
 import com.lightningkite.lightningserver.typed.auth
 import com.lightningkite.lightningserver.typed.modelInfo
@@ -17,11 +18,12 @@ import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
 import com.lightningkite.services.data.toEmailAddressOrNull
 import com.lightningkite.services.database.*
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.toList
 import kotlin.uuid.Uuid
 
 object OrganizationMembershipEndpoints : ServerBuilder() {
 
-    val info = Server.database.modelInfo<User, OrganizationMembership, Uuid>(
+    val info: ModelInfo<User, OrganizationMembership, Uuid> = Server.database.modelInfo(
         auth = UserAuth.require(),
         tableName = "OrganizationMembership",
         permissions = {
@@ -29,11 +31,17 @@ object OrganizationMembershipEndpoints : ServerBuilder() {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
             val systemAdmin = if (isSystemAdmin) Condition.Always else Condition.Never
 
-            // Allow reading all memberships (will filter in handlers)
+            val self = OrganizationMembership.userId eq auth.id
+            // info.table() has no permissions, so this doesn't loop.
+            val organizationsRun = Server.memberships.info.table()
+                .find(self and (OrganizationMembership.role eq OrgRole.Admin))
+                .toList()
+                .map { it.organizationId }
+
             // Only system admins can create/update/delete directly
             ModelPermissions(
                 create = systemAdmin,
-                read = Condition.Always, // Will filter by organization access
+                read = systemAdmin or self or (OrganizationMembership.organizationId inside organizationsRun),
                 update = systemAdmin,
                 delete = systemAdmin,
             )

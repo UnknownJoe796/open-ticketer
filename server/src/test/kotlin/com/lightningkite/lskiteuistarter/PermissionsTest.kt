@@ -76,6 +76,15 @@ class PermissionsTest {
     }
 
     @Test
+    fun peopleSeeTheirMembershipsAndAdminsTheirOrganizations() = scenario {
+        suspend fun seenBy(user: User) = Server.memberships.rest.query.test(auth(user), Query()).map { it.userId }.toSet()
+        assertEquals(setOf(orgAdmin._id, scanner._id), seenBy(orgAdmin))
+        assertEquals(setOf(scanner._id), seenBy(scanner))
+        assertEquals(emptySet(), seenBy(stranger))
+        assertEquals(setOf(orgAdmin._id, scanner._id, otherScanner._id), seenBy(systemAdmin))
+    }
+
+    @Test
     fun orgAdminsAddMembers() = scenario {
         val input = AddMemberInput(org._id, "stranger@example.com", OrgRole.Scanner)
         assertRefused { Server.memberships.addMember.test(auth(scanner), input) }
