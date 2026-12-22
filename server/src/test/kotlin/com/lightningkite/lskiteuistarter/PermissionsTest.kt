@@ -1,0 +1,129 @@
+package com.lightningkite.lskiteuistarter
+
+import com.lightningkite.lightningserver.typed.test
+import com.lightningkite.lskiteuistarter.data.AddMemberInput
+import com.lightningkite.lskiteuistarter.data.EventSurveyEndpoints
+import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
+import com.lightningkite.services.database.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PermissionsTest {
+    @Test
+    fun peopleSeeTheOrganizationsTheyBelongTo() = scenario {
+        suspend fun seenBy(user: User) = Server.organizations.rest.query.test(auth(user), Query()).map { it._id }.toSet()
+        assertEquals(setOf(org._id), seenBy(orgAdmin))
+        assertEquals(setOf(org._id), seenBy(scanner))
+        assertEquals(setOf(otherOrg._id), seenBy(otherScanner))
+        assertEquals(emptySet(), seenBy(stranger))
+        assertEquals(setOf(org._id, otherOrg._id), seenBy(systemAdmin))
+    }
+
+    @Test
+    fun onlySystemAdminsRenameOrganizations() = scenario {
+        val rename = modification<Organization> { it.name assign "Renamed" }
+        runCatching { Server.organizations.rest.modify.test(org._id, auth(orgAdmin), rename) }
+        assertFalse(all(Server.organizations.info).any { it.name == "Renamed" })
+        Server.organizations.rest.modify.test(org._id, auth(systemAdmin), rename)
+        assertTrue(all(Server.organizations.info).any { it.name == "Renamed" })
+    }
+
+    @Test
+    fun orgAdminsManageTheirOwnEvents() = scenario {
+        suspend fun seenBy(user: User) = Server.events.rest.query.test(auth(user), Query()).map { it._id }
+        assertEquals(listOf(event._id), seenBy(orgAdmin))
+        assertEquals(listOf(event._id), seenBy(systemAdmin))
+        assertEquals(emptyList(), seenBy(scanner))
+        assertEquals(emptyList(), seenBy(stranger))
+
+        Server.events.rest.insert.test(auth(orgAdmin), event.copy(_id = "prod_second"))
+        assertFails { Server.events.rest.insert.test(auth(orgAdmin), event.copy(_id = "prod_x", organizationId = otherOrg._id)) }
+        assertFails { Server.events.rest.insert.test(auth(scanner), event.copy(_id = "prod_x")) }
+        assertEquals(setOf(event._id, "prod_second"), all(Server.events.info).map { it._id }.toSet())
+
+        val limit = modification<EventWithTickets> { it.ticketLimit assign 99 }
+        runCatching { Server.events.rest.modify.test(event._id, auth(scanner), limit) }
+        assertEquals(10, all(Server.events.info).first { it._id == event._id }.ticketLimit)
+        Server.events.rest.modify.test(event._id, auth(orgAdmin), limit)
+        assertEquals(99, all(Server.events.info).first { it._id == event._id }.ticketLimit)
+    }
+
+    @Test
+    fun orgAdminsSetTheStripeKey() = scenario {
+        val input = SetStripeKeyInput(org._id, "sk_test_new", "whsec_new")
+        assertFails { Server.stripeConfig.setKey.test(auth(scanner), input) }
+        assertFails { Server.stripeConfig.setKey.test(auth(otherScanner), input) }
+        assertEquals(webhookSecret, all(Server.stripeConfig.info).single().webhookSecret)
+
+        Server.stripeConfig.setKey.test(auth(orgAdmin), input)
+        val stored = all(Server.stripeConfig.info).single()
+        assertEquals("whsec_new", stored.webhookSecret)
+        assertFalse("sk_test_new" in stored.encryptedApiKey)
+    }
+
+    @Test
+    fun storedStripeKeysAreNotHandedOut() = scenario {
+        assertEquals(emptyList(), Server.stripeConfig.rest.query.test(auth(orgAdmin), Query()))
+        val seen = Server.stripeConfig.rest.query.test(auth(systemAdmin), Query()).single()
+        assertEquals("", seen.encryptedApiKey)
+        assertEquals("", seen.webhookSecret)
+    }
+
+    @Test
+    fun orgAdminsAddMembers() = scenario {
+        val input = AddMemberInput(org._id, "stranger@example.com", OrgRole.Scanner)
+        assertFails { Server.memberships.addMember.test(auth(scanner), input) }
+        assertFails { Server.memberships.addMember.test(auth(stranger), input) }
+
+        val added = Server.memberships.addMember.test(auth(orgAdmin), input)
+        assertEquals(stranger._id, added.userId)
+        assertEquals(OrgRole.Scanner, added.role)
+
+        assertFails("Already a member") { Server.memberships.addMember.test(auth(orgAdmin), input) }
+        assertFails("No such user") { Server.memberships.addMember.test(auth(orgAdmin), input.copy(userEmail = "nobody@example.com")) }
+        assertEquals(1, all(Server.memberships.info).count { it.userId == stranger._id })
+    }
+
+    @Test
+    fun purchasesComeOnlyFromStripe() = scenario {
+        val purchase = purchase(quantity = 1)
+        for (user in listOf(stranger, scanner, orgAdmin)) {
+            assertFails { Server.purchases.rest.insert.test(auth(user), purchase.copy(_id = kotlin.uuid.Uuid.random(), stripeCheckoutSessionId = "cs_fake")) }
+            runCatching { Server.purchases.rest.modify.test(purchase._id, auth(user), modification { it.quantity assign 100 }) }
+            runCatching { Server.purchases.rest.deleteItem.test(purchase._id, auth(user), Unit) }
+        }
+        assertEquals(1, all(Server.purchases.info).single().quantity)
+    }
+
+    @Test
+    fun peopleManageThemselvesButNotTheirRole() = scenario {
+        assertEquals(listOf(stranger._id), Server.users.rest.query.test(auth(stranger), Query()).map { it._id })
+        Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.name assign "Not So Strange" })
+        runCatching { Server.users.rest.modify.test(stranger._id, auth(stranger), modification { it.role assign UserRole.Admin }) }
+        runCatching { Server.users.rest.modify.test(scanner._id, auth(stranger), modification { it.name assign "Hacked" }) }
+
+        val users = all(Server.users.info).associateBy { it._id }
+        assertEquals("Not So Strange", users.getValue(stranger._id).name)
+        assertEquals(UserRole.User, users.getValue(stranger._id).role)
+        assertEquals("Sam Scanner", users.getValue(scanner._id).name)
+    }
+
+    @Test
+    fun guestsAnswerTheSurveyAndAdminsReadIt() = scenario {
+        Server.surveys.submit.test(
+            null, EventSurveyEndpoints.Input(
+                eventId = event._id,
+                metExpectations = true,
+                topReasons = setOf("Music", "Friends"),
+                likedMost = "The band",
+                wouldImprove = "More punch",
+                likelyToReturn = true,
+            )
+        )
+        assertEquals(emptyList(), Server.surveys.rest.query.test(auth(orgAdmin), Query()))
+        assertEquals("The band", Server.surveys.rest.query.test(auth(systemAdmin), Query()).single().likedMost)
+    }
+}

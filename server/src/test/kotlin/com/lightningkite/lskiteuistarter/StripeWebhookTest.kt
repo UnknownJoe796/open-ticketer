@@ -1,0 +1,122 @@
+package com.lightningkite.lskiteuistarter
+
+import com.lightningkite.lightningserver.http.HttpStatus
+import com.lightningkite.lightningserver.typed.test
+import com.lightningkite.lskiteuistarter.FakeStripe.CheckoutSession
+import com.lightningkite.lskiteuistarter.FakeStripe.LineItem
+import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
+import com.lightningkite.services.data.toEmailAddress
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+
+class StripeWebhookTest {
+    @Test
+    fun completedCheckoutBecomesAPurchase() = scenario {
+        val session = CheckoutSession("cs_1", listOf(LineItem("price_single", 2)), heardAboutUsFrom = "poster", created = 1_700_000_000)
+        assertEquals(HttpStatus.OK, complete(session).status)
+
+        val purchase = all(Server.purchases.info).single()
+        assertEquals("cs_1", purchase.stripeCheckoutSessionId)
+        assertEquals(event._id, purchase.eventId)
+        assertEquals(org._id, purchase.organizationId)
+        assertEquals(2, purchase.quantity)
+        assertEquals("buyer@example.com".toEmailAddress(), purchase.customerEmail)
+        assertEquals("Betty Buyer", purchase.customerName)
+        assertEquals(5000, purchase.amountTotal)
+        assertEquals("usd", purchase.currency)
+        assertEquals(1_700_000_000, purchase.purchasedAt.epochSeconds)
+        assertEquals("poster", purchase.heardAboutUsFrom)
+    }
+
+    @Test
+    fun buyerIsEmailedAScannableTicket() = scenario {
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_single", 2))))
+
+        val purchase = all(Server.purchases.info).single()
+        assertTrue(purchase.emailSent)
+        assertEquals(qr(purchase), purchase.qrCodeData)
+
+        val email = emails.single()
+        assertEquals("Your Ticket - Spring Ball", email.subject)
+        assertEquals("buyer@example.com".toEmailAddress(), email.to.single().value)
+        assertEquals(listOf("ticket-qr.png"), email.attachments.map { it.filename })
+    }
+
+    @Test
+    fun repeatedDeliveryChangesNothing() = scenario {
+        val session = CheckoutSession("cs_1", listOf(LineItem("price_single", 2)))
+        complete(session)
+        assertEquals(HttpStatus.OK, webhook(FakeStripe.event(session)).status)
+        assertEquals(1, all(Server.purchases.info).size)
+        assertEquals(1, emails.size)
+    }
+
+    @Test
+    fun severalLineItemsAddUp() = scenario {
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_four", 4), LineItem("price_single", 1))))
+        assertEquals(5, all(Server.purchases.info).single().quantity)
+    }
+
+    @Test
+    fun anUnknownProductBecomesAnEvent() = scenario {
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_x", 1, product = "prod_new", description = "New Year's Eve"))))
+        val created = assertNotNull(all(Server.events.info).find { it._id == "prod_new" })
+        assertEquals("New Year's Eve", created.name)
+        assertEquals(org._id, created.organizationId)
+    }
+
+    @Test
+    fun salesCountAgainstTheLimit() = scenario {
+        stripe.price("price_single", 2500)
+        complete(CheckoutSession("cs_1", listOf(LineItem("price_single", 10))))
+        assertEquals(HttpStatus(409), buy("event" to event._id, "quantity" to "1").status)
+    }
+
+    @Test
+    fun unsignedAndWronglySignedCallsAreRefused() = scenario {
+        val body = FakeStripe.event(CheckoutSession("cs_1", listOf(LineItem("price_single", 1))))
+        assertEquals(HttpStatus.BadRequest, webhook(body, signature = null).status)
+        assertEquals(HttpStatus.Unauthorized, webhook(body, FakeStripe.sign(body, "whsec_wrong")).status)
+        assertEquals(HttpStatus.Unauthorized, webhook("$body ", FakeStripe.sign(body, webhookSecret)).status)
+        assertTrue(all(Server.purchases.info).isEmpty())
+    }
+
+    @Test
+    fun theSignatureDecidesTheOrganization() = scenario {
+        Server.stripeConfig.setKey.test(auth(systemAdmin), SetStripeKeyInput(otherOrg._id, "sk_test_other", "whsec_other"))
+        val session = CheckoutSession("cs_1", listOf(LineItem("price_x", 1, product = "prod_other")))
+        stripe.sessions += session
+        val body = FakeStripe.event(session)
+        assertEquals(HttpStatus.OK, webhook(body, FakeStripe.sign(body, "whsec_other")).status)
+        assertEquals(otherOrg._id, all(Server.purchases.info).single().organizationId)
+        assertEquals("sk_test_other", stripe.requests.last().apiKey)
+    }
+
+    @Test
+    fun otherEventTypesAreAcceptedAndIgnored() = scenario {
+        val body = FakeStripe.event(CheckoutSession("cs_1", emptyList()), type = "checkout.session.expired")
+        assertEquals(HttpStatus.OK, webhook(body).status)
+        assertTrue(all(Server.purchases.info).isEmpty())
+    }
+
+    @Test
+    fun syncPicksUpSessionsTheWebhookMissed() = scenario {
+        complete(CheckoutSession("cs_seen", listOf(LineItem("price_single", 1))))
+        stripe.sessions += CheckoutSession("cs_missed", listOf(LineItem("price_single", 3)), heardAboutUsFrom = "friend")
+        stripe.sessions += CheckoutSession("cs_open", listOf(LineItem("price_single", 1)), status = "open")
+
+        syncStripe()
+
+        val purchases = all(Server.purchases.info).associateBy { it.stripeCheckoutSessionId }
+        assertEquals(setOf("cs_seen", "cs_missed"), purchases.keys)
+        assertEquals(3, purchases.getValue("cs_missed").quantity)
+        assertEquals("friend", purchases.getValue("cs_missed").heardAboutUsFrom)
+        assertEquals(2, emails.size)
+        val lastSynced = assertNotNull(all(Server.stripeConfig.info).single().lastSyncedAt)
+        assertTrue(Clock.System.now() - lastSynced < 1.hours)
+    }
+}
