@@ -44,7 +44,7 @@ object IvieleagueEnv : TerraformAwsServerlessDomainBuilder<Server>(Server) {
     override val storageEncryptionEnabled: Boolean  = false
     override val storageBucketPath: String
         get() = super.storageBucketPath
-    override val debug = true
+    override val debug = false
     override val emergencyContact = "joseph@lightningkite.com".toEmailAddress()
 
     override val region = Region.US_WEST_2!!

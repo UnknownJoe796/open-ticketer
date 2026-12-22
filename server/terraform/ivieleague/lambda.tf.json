@@ -188,7 +188,7 @@
                 "projectName": "Open Ticketer",
                 "publicUrl": "https://api.ticketer.ivieleague.com",
                 "wsUrl": "wss://ws.api.ticketer.ivieleague.com?path=",
-                "debug": true,
+                "debug": false,
                 "emergencyContact": "joseph@lightningkite.com"
             },
             "database": "mongodb+srv://openticketerdatabase-main:${random_password.database.result}@${replace(mongodbatlas_advanced_cluster.database.connection_strings.standard_srv, \"mongodb+srv://\", \"\")}/default?retryWrites=true&w=majority&atlasSearch=true",
