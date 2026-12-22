@@ -4,6 +4,8 @@ package com.lightningkite.lskiteuistarter
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.camera.BarcodeFormat
 import com.lightningkite.kiteui.camera.cameraPreview
+import com.lightningkite.kiteui.locale.RenderSize
+import com.lightningkite.kiteui.locale.renderToString
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.pageNavigator
@@ -177,7 +179,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                                 row {
                                     text("${redemption.quantityRedeemed}x by ${redemption.scannedByName}")
                                     expanding.space()
-                                    text(redemption.scannedAt.toString())
+                                    text(redemption.scannedAt.renderToString(RenderSize.Abbreviation))
                                 }
                             }
                         }

@@ -2,6 +2,8 @@ package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.exceptions.PlainTextException
+import com.lightningkite.kiteui.locale.RenderSize
+import com.lightningkite.kiteui.locale.renderToString
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.pageNavigator
@@ -71,15 +73,11 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
                     }
                     row {
                         bold.text("Purchased:")
-                        expanding.text { ::content { purchase()?.purchasedAt?.toString() ?: "" } }
+                        expanding.text { ::content { purchase()?.purchasedAt?.renderToString(RenderSize.Abbreviation) ?: "" } }
                     }
                     row {
                         bold.text("Amount:")
-                        expanding.text {
-                            ::content {
-                                purchase()?.let { "$${it.amountTotal / 100.0} ${it.currency.uppercase()}" } ?: ""
-                            }
-                        }
+                        expanding.text { ::content { purchase()?.totalText() ?: "" } }
                     }
 
                     separator()
@@ -116,7 +114,7 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
                                 }
                             }
                             expanding.space()
-                            text(redemption.scannedAt.toString())
+                            text(redemption.scannedAt.renderToString(RenderSize.Abbreviation))
                         }
                     }
                 }

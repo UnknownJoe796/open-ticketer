@@ -93,7 +93,7 @@ fun HTML.ticketEmailHtml(
         event?.dateTime?.let { detailRow("Date", it.format(customFormat)) }
         event?.location?.let { detailRow("Location", it.toString()) }
         detailRow("Quantity", "${purchase.quantity}")
-        detailRow("Total", "$${purchase.amountTotal / 100.0} ${purchase.currency.uppercase()}")
+        detailRow("Total", purchase.totalText())
 
         divider()
 

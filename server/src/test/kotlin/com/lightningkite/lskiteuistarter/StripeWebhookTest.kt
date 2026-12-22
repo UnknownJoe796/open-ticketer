@@ -7,6 +7,7 @@ import com.lightningkite.lskiteuistarter.FakeStripe.LineItem
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.services.data.toEmailAddress
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNotNull
@@ -45,6 +46,7 @@ class StripeWebhookTest {
         assertEquals("Your Ticket - Spring Ball", email.subject)
         assertEquals("buyer@example.com".toEmailAddress(), email.to.single().value)
         assertEquals(listOf("ticket-qr.png"), email.attachments.map { it.filename })
+        assertContains(email.html, ">$50.00<")
     }
 
     @Test

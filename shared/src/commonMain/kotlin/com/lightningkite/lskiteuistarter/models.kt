@@ -138,7 +138,13 @@ data class Purchase(
     val emailSent: Boolean = false,
     val heardAboutUsFrom: String? = null,
     val created: Instant = Clock.System.now(),
-) : HasId<Uuid>
+) : HasId<Uuid> {
+    /** The total for people to read, such as "$75.50" or "75.50 EUR". */
+    fun totalText(): String {
+        val amount = "${amountTotal / 100}.${(amountTotal % 100).toString().padStart(2, '0')}"
+        return if (currency.equals("usd", ignoreCase = true)) "$$amount" else "$amount ${currency.uppercase()}"
+    }
+}
 
 @Queryable
 data class EventSurveyResponse(
