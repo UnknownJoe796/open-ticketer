@@ -48,26 +48,8 @@ class OrganizationsPage : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.navigate(HomePage()) }
-                }
-                centered.expanding.h2("Organizations")
-                button {
-                    icon({ Icon.add }, "Create")
-                    onClick { context.pageNavigator.navigate(CreateOrganizationPage()) }
-                }
-            }
-
             expanding.scrolling.col {
-                centered.shownWhen { organizations().isEmpty() }.col {
-                    text("No organizations yet")
-                    button {
-                        text("Create Organization")
-                        onClick { context.pageNavigator.navigate(CreateOrganizationPage()) }
-                    }
-                }
+                centered.shownWhen { organizations().isEmpty() }.text("No organizations yet")
 
                 colOfExpensive(orgRows) { (org, membership) ->
                     card.col {
@@ -98,6 +80,11 @@ class OrganizationsPage : Page {
                     }
                 }
             }
+
+            button {
+                centered.text("Create Organization")
+                onClick { context.pageNavigator.navigate(CreateOrganizationPage()) }
+            }
         }
     }
 }
@@ -124,15 +111,6 @@ class OrganizationDetailsPage(val organizationId: Uuid) : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Organization Details")
-                space()
-            }
-
             expanding.scrolling.col {
                 card.col {
                     h4("Quick Actions")
@@ -191,15 +169,6 @@ class CreateOrganizationPage : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Create Organization")
-                space()
-            }
-
             centered.expanding.sizedBox(SizeConstraints(maxWidth = 30.rem)).col {
                 card.col {
                     field("Organization Name") {
@@ -244,15 +213,6 @@ class AddMemberPage(val organizationId: Uuid) : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Add Member")
-                space()
-            }
-
             centered.expanding.sizedBox(SizeConstraints(maxWidth = 30.rem)).col {
                 card.col {
                     field("User Email") {
@@ -308,15 +268,6 @@ class StripeConfigPage(val organizationId: Uuid) : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Stripe Configuration")
-                space()
-            }
-
             centered.expanding.sizedBox(SizeConstraints(maxWidth = 30.rem)).scrolling.col {
                 card.col {
                     h4("API Credentials")

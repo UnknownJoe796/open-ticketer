@@ -39,26 +39,8 @@ class EventsListPage(val organizationId: Uuid) : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Events")
-                button {
-                    icon({ Icon.add }, "Create")
-                    onClick { context.pageNavigator.navigate(CreateEventPage(organizationId)) }
-                }
-            }
-
             expanding.scrolling.col {
-                centered.shownWhen { events().isEmpty() }.col {
-                    text("No events yet")
-                    button {
-                        text("Create Event")
-                        onClick { context.pageNavigator.navigate(CreateEventPage(organizationId)) }
-                    }
-                }
+                centered.shownWhen { events().isEmpty() }.text("No events yet")
 
                 colOfExpensive(events) { event ->
                     card.col {
@@ -68,6 +50,11 @@ class EventsListPage(val organizationId: Uuid) : Page {
                         text("Ticket limit: ${if (event.ticketLimit == Int.MAX_VALUE) "Unlimited" else event.ticketLimit.toString()}")
                     }
                 }
+            }
+
+            button {
+                centered.text("Create Event")
+                onClick { context.pageNavigator.navigate(CreateEventPage(organizationId)) }
             }
         }
     }
@@ -89,15 +76,6 @@ class CreateEventPage(val organizationId: Uuid) : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Create Event")
-                space()
-            }
-
             centered.expanding.sizedBox(SizeConstraints(maxWidth = 30.rem)).scrolling.col {
                 card.col {
                     field("Stripe Product ID") {

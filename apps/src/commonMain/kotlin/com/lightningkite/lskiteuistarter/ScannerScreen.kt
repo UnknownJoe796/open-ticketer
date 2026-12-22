@@ -65,15 +65,6 @@ class ScannerPage(val organizationId: Uuid) : Page {
         }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Scan Ticket")
-                space()
-            }
-
             // Scanner section - camera or manual input
             shownWhen { scanResult() == null }.col {
 

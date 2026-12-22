@@ -47,15 +47,6 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
         val remaining = remember { (purchase()?.quantity ?: 0) - totalRedeemed() }
 
         col {
-            row {
-                button {
-                    icon({ Icon.arrowBack }, "Back")
-                    onClick { context.pageNavigator.goBack() }
-                }
-                centered.expanding.h2("Purchase Details")
-                space()
-            }
-
             expanding.shownWhen { purchase() != null }.scrolling.col {
                 // Purchase info
                 card.col {

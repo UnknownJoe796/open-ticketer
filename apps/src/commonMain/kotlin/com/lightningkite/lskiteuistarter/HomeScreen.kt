@@ -25,9 +25,6 @@ class HomePage : Page {
         }
 
         col {
-            centered.h2("Welcome to your home page")
-
-            // by Claude - Quick actions for Open Ticketer
             card.col {
                 h3("Open Ticketer")
                 text("Manage ticket sales and check-ins")
@@ -39,15 +36,6 @@ class HomePage : Page {
             }
 
             expanding.space()
-
-            important.button {
-                centered.text("Test Notifications")
-                ::enabled { fcmToken() != null }
-                action = Action("Test Notifications") {
-                    val token = fcmToken.value ?: return@Action
-                    currentSession.await()?.api?.fcmToken?.testInAppNotifications(token)
-                }
-            }
 
             button {
                 centered.text("Logout")
