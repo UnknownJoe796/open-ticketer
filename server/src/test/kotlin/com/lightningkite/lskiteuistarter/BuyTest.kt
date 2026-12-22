@@ -140,6 +140,14 @@ class BuyTest {
     }
 
     @Test
+    fun buyersSeeAFriendlyPageWhenStripeWontListPrices() = scenario {
+        stripe.refusals["/v1/prices"] = "Expired API Key provided"
+        val response = buy("event" to event._id, "quantity" to "1")
+        assertEquals(HttpStatus.InternalServerError, response.status)
+        assertContains(response.body!!.text(), "Something Went Wrong")
+    }
+
+    @Test
     fun receiptGoesToStripesReceipt() = scenario {
         stripe.sessions += FakeStripe.CheckoutSession("cs_paid", listOf(FakeStripe.LineItem("price_single", 1)), paymentIntent = "pi_1")
         val response = Server.checkoutBridge.receipt.test(

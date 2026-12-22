@@ -82,13 +82,23 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
         }
         refusalToSell(quantity.toLong())?.let { return@HttpHandler it }
 
+        fun checkoutFailed(e: Exception): HttpResponse {
+            println("Could not open a checkout for event $eventId: ${e.message}")
+            e.printStackTrace()
+            return messagePage(HttpStatus.InternalServerError, "Something Went Wrong", "We couldn't open the checkout. Please try again in a few minutes.")
+        }
+
         // 5. Fetch active Stripe prices for this product
         val priceParams = PriceListParams.builder()
             .setProduct(eventId)
             .setActive(true)
             .setLimit(100)
             .build()
-        val prices = Price.list(priceParams, config.options()).data
+        val prices = try {
+            Price.list(priceParams, config.options()).data
+        } catch (e: Exception) {
+            return@HttpHandler checkoutFailed(e)
+        }
         if (prices.isEmpty()) {
             return@HttpHandler HttpResponse.plainText(
                 "No active prices found for this event in Stripe",
@@ -228,9 +238,7 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                 headers = HttpHeaders(HttpHeader.Location to session.url),
             )
         } catch (e: Exception) {
-            println("Could not open a checkout for event $eventId: ${e.message}")
-            e.printStackTrace()
-            messagePage(HttpStatus.InternalServerError, "Something Went Wrong", "We couldn't open the checkout. Please try again in a few minutes.")
+            checkoutFailed(e)
         }
     }
 
