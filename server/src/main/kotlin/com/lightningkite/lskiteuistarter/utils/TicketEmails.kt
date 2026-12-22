@@ -34,6 +34,14 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
     val qrData = generateQRData(purchase)
     val qrImage = generateQRImage(qrData)
 
+    val eventImage = try {
+        event?.image?.externalFile?.get()
+    } catch (e: Exception) {
+        println("Sending the ticket for purchase ${purchase._id} without the event's picture: ${e.message}")
+        e.printStackTrace()
+        null
+    }
+
     // Before the email, so that staff can still check the buyer in if it fails.
     Server.purchases.info.table().updateOneById(purchase._id, Modification { it.qrCodeData assign qrData })
 
@@ -41,7 +49,7 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
         subject = "Your Ticket - $eventName",
         to = listOf(EmailAddressWithName(purchase.customerEmail, purchase.customerName)),
         html = {
-            ticketEmailHtml(event, purchase, qrImageUrl = "cid:$qrFilename", eventImageUrl = "cid:$eventFilename")
+            ticketEmailHtml(event, purchase, qrImageUrl = "cid:$qrFilename", eventImageUrl = eventImage?.let { "cid:$eventFilename" })
         },
         attachments = listOfNotNull(
             Email.Attachment(
@@ -49,7 +57,7 @@ suspend fun generateAndSendTicket(purchase: Purchase) {
                 filename = qrFilename,
                 typedData = TypedData.bytes(qrImage, MediaType.Image.PNG)
             ),
-            event?.image?.externalFile?.get()?.let {
+            eventImage?.let {
                 Email.Attachment(
                     inline = true,
                     filename = eventFilename,

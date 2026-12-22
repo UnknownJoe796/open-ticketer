@@ -11,6 +11,8 @@ import com.lightningkite.lskiteuistarter.FakeStripe.LineItem
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.Modification
+import com.lightningkite.services.files.ServerFile
+import com.lightningkite.services.files.serverFile
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -287,6 +289,21 @@ class StripeWebhookTest {
         stripe.sessions += CheckoutSession("cs_no_items", emptyList())
         syncStripe()
         assertTrue(all(Server.stripeConfig.info).single().lastSyncedAt!! > before)
+    }
+
+    @Test
+    fun aMissingEventPictureDoesNotStopTheTicket() = scenario {
+        val deleted = execute { Server.files().root.then("deleted.png").serverFile }
+        val moved = ServerFile("https://old-storage.example.com/ball.png")
+        for ((id, image) in mapOf("prod_deleted" to deleted, "prod_moved" to moved)) {
+            save(Server.events.info, event.copy(_id = id, image = image))
+            complete(CheckoutSession("cs_$id", listOf(LineItem("price_single", 1, product = id))))
+        }
+        assertEquals(2, emails.size)
+        for (email in emails) {
+            assertEquals(listOf("ticket-qr.png"), email.attachments.map { it.filename })
+            assertFalse("cid:event.png" in email.html)
+        }
     }
 
     @Test
