@@ -40,7 +40,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
         "email" -> UserEndpoints.info.table()
             .run {
                 findOne(User.email eq value.toEmailAddress())
-                    ?: insertOne(User(email = value.toEmailAddress()))
+                    ?: insertOne(User(email = value.toEmailAddress(), name = value))
             }
 
         else -> super.fetchByProperty(property, value)

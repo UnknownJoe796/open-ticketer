@@ -2,6 +2,7 @@ package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.lightningserver.HttpStatusException
 import com.lightningkite.lightningserver.http.HttpStatus
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.typed.test
 import com.lightningkite.lskiteuistarter.data.AddMemberInput
 import com.lightningkite.lskiteuistarter.data.SubmitSurveyInput
@@ -167,5 +168,12 @@ class PermissionsTest {
             HttpStatus.Forbidden to "Only organization admins can configure Stripe",
             refusal { Server.stripeConfig.setKey.test(auth(scanner), SetStripeKeyInput(org._id, "sk", "whsec")) },
         )
+    }
+
+    @Test
+    fun newPeopleAreKnownByTheirEmailUntilTheySetAName() = scenario {
+        val new = execute { UserAuth.fetchByProperty("email", "new@example.com") }
+        assertEquals("new@example.com", new?.name)
+        assertEquals("Stranger", execute { UserAuth.fetchByProperty("email", "stranger@example.com") }?.name)
     }
 }
