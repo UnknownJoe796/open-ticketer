@@ -5,6 +5,7 @@ import com.lightningkite.lightningserver.runtime.test.test
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -121,6 +122,21 @@ class BuyTest {
         save(Server.events.info, event.copy(_id = "prod_other"))
         purchase(quantity = 10)
         assertEquals(HttpStatus.SeeOther, buy("event" to "prod_other", "quantity" to "10").status)
+    }
+
+    @Test
+    fun buyersSeeAFriendlyPageWhenStripeRefuses() = scenario {
+        stripe.price("price_single", 2500)
+        for (path in listOf("/v1/checkout/sessions", "/v1/checkout/sessions/cs_paid")) stripe.refusals[path] = "No such tax rate: 'txr_1'"
+        val receipt = Server.checkoutBridge.receipt.test(
+            queryParameters = QueryParameters(listOf("event" to event._id, "session_id" to "cs_paid"))
+        )
+        for (response in listOf(buy("event" to event._id, "quantity" to "1"), receipt)) {
+            assertEquals(HttpStatus.InternalServerError, response.status)
+            val html = response.body!!.text()
+            assertContains(html, "Something Went Wrong")
+            assertFalse("txr_1" in html)
+        }
     }
 
     @Test

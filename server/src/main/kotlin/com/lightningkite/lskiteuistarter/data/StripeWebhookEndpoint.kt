@@ -58,12 +58,12 @@ object StripeWebhookEndpoint : ServerBuilder() {
 
             HttpResponse.plainText("Webhook received")
 
+        } catch (e: UnrecordableCheckoutException) {
+            e.printStackTrace()
+            HttpResponse.plainText("Webhook processing failed: ${e.message}", HttpStatus.InternalServerError)
         } catch (e: Exception) {
             e.printStackTrace()
-            HttpResponse.plainText(
-                "Webhook processing failed: ${e.message}",
-                HttpStatus.InternalServerError
-            )
+            HttpResponse.plainText("Webhook processing failed", HttpStatus.InternalServerError)
         }
     }
 
@@ -77,8 +77,7 @@ object StripeWebhookEndpoint : ServerBuilder() {
             try {
                 deserializer.deserializeUnsafe() as? Session
             } catch (e: Exception) {
-                println("Unsafe deserialization also failed: ${e.message}")
-                println("Raw JSON: ${deserializer.rawJson}")
+                println("Unsafe deserialization of ${event.id} also failed: ${e.message}")
                 null
             }
         } ?: throw IllegalArgumentException("Invalid or unsupported session object (SDK version mismatch: event=${event.apiVersion}, SDK=${Stripe.API_VERSION})")

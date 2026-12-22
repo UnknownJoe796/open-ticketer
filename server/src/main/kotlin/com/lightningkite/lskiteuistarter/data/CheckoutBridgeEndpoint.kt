@@ -228,10 +228,9 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                 headers = HttpHeaders(HttpHeader.Location to session.url),
             )
         } catch (e: Exception) {
-            HttpResponse.plainText(
-                "Stripe error: ${e.message}",
-                HttpStatus.InternalServerError
-            )
+            println("Could not open a checkout for event $eventId: ${e.message}")
+            e.printStackTrace()
+            messagePage(HttpStatus.InternalServerError, "Something Went Wrong", "We couldn't open the checkout. Please try again in a few minutes.")
         }
     }
 
@@ -278,10 +277,9 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
                 "Your purchase is complete. Your receipt and ticket will be emailed to you shortly."
             )
         } catch (e: Exception) {
-            HttpResponse.plainText(
-                "Error retrieving receipt: ${e.message}",
-                HttpStatus.InternalServerError
-            )
+            println("Could not show a receipt for event $eventId: ${e.message}")
+            e.printStackTrace()
+            messagePage(HttpStatus.InternalServerError, "Something Went Wrong", "We couldn't show your receipt. If you finished paying, your ticket will still be emailed to you.")
         }
     }
 

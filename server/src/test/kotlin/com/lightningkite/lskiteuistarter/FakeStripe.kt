@@ -19,6 +19,9 @@ class FakeStripe : HttpClient() {
     /** Runs while the server waits for a checkout's line items; throw to make that request fail. */
     var duringLineItems: (sessionId: String) -> Unit = {}
 
+    /** Requests that Stripe refuses: path to message. */
+    val refusals = mutableMapOf<String, String>()
+
     init {
         ApiResource.setGlobalResponseGetter(LiveStripeResponseGetter(this))
     }
@@ -88,6 +91,10 @@ class FakeStripe : HttpClient() {
             apiKey = request.headers().firstValue("Authorization").orElse(null)?.removePrefix("Bearer "),
         )
         requests += received
+        refusals[path]?.let { message ->
+            val error = buildJsonObject { putJsonObject("error") { put("type", "invalid_request_error"); put("message", message) } }
+            return StripeResponse(400, HttpHeaders.of(emptyMap()), error.toString())
+        }
         val body = when {
             path == "/v1/prices" -> list(path, prices)
             path == "/v1/checkout/sessions" && received.method == "POST" -> buildJsonObject {
