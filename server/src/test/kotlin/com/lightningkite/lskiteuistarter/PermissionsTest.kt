@@ -56,6 +56,15 @@ class PermissionsTest {
     }
 
     @Test
+    fun eventsStayWithTheirOrganization() = scenario {
+        val move = Modification<EventWithTickets> { it.organizationId assign otherOrg._id }
+        refusedOrIgnored { Server.events.rest.modify.test(event._id, auth(orgAdmin), move) }
+        assertEquals(org._id, all(Server.events.info).single().organizationId)
+        Server.events.rest.modify.test(event._id, auth(systemAdmin), move)
+        assertEquals(otherOrg._id, all(Server.events.info).single().organizationId)
+    }
+
+    @Test
     fun orgAdminsSetTheStripeKey() = scenario {
         val input = SetStripeKeyInput(org._id, "sk_test_new", "whsec_new")
         assertRefused { Server.stripeConfig.setKey.test(auth(scanner), input) }

@@ -37,6 +37,9 @@ object EventWithTicketsEndpoints : ServerBuilder() {
                 create = readCondition,
                 read = readCondition,
                 update = readCondition,
+                updateRestrictions = updateRestrictions {
+                    it.organizationId.requires(systemAdmin)
+                },
                 delete = systemAdmin,
             )
         }
