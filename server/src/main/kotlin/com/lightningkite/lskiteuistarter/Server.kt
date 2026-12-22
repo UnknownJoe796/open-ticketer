@@ -64,7 +64,8 @@ object Server : ServerBuilder() {
     val uploadEarly = path.path("upload-early") module GlobalUploadEndpoints(
         files = files,
         database = database,
-        fileScanner = Runtime.Constant(emptyList())
+        fileScanner = Runtime.Constant(emptyList()),
+        authOptions = UserAuth.require(),
     )
     val localFileServer = path.path("files") include FileSystemEndpoints(files)
 

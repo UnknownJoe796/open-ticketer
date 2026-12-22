@@ -167,6 +167,12 @@ class PermissionsTest {
     }
 
     @Test
+    fun peopleUploadFilesAfterSigningIn() = scenario {
+        assertRefused { Server.uploadEarly.endpoint.test(null, Unit) }
+        assertTrue(Server.uploadEarly.endpoint.test(auth(orgAdmin), Unit).uploadUrl.isNotBlank())
+    }
+
+    @Test
     fun guestsAnswerTheSurveyAndAdminsReadIt() = scenario {
         Server.surveys.submit.test(
             null, SubmitSurveyInput(
