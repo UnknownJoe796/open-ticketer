@@ -91,6 +91,21 @@ class MissedSalesTest {
     }
 
     @Test
+    fun aFailedEmailIsSentAgainForADay() = scenario {
+        val ages = mapOf("sending" to 0.hours, "failed" to 2.hours, "old" to 2.days)
+        for ((id, age) in ages) {
+            complete(sale(id, now))
+            val purchase = all(Server.purchases.info).single { it.stripeCheckoutSessionId == id }
+            Server.purchases.rest.modify.test(purchase._id, auth(systemAdmin), Modification {
+                it.emailSent assign false
+                it.created assign now - age
+            })
+        }
+        repeat(2) { syncStripe() }
+        assertEquals(ages.keys.map { "$it@example.com" } + "failed@example.com", emailed())
+    }
+
+    @Test
     fun resendingAllOnlyReachesBuyersWhoWereNeverEmailed() = scenario {
         complete(sale("emailed", now))
         complete(sale("unsent", now))

@@ -6,6 +6,7 @@ import com.lightningkite.lskiteuistarter.*
 import com.lightningkite.lskiteuistarter.data.UnrecordableCheckoutException
 import com.lightningkite.lskiteuistarter.data.options
 import com.lightningkite.lskiteuistarter.data.recordPurchase
+import com.lightningkite.lskiteuistarter.utils.generateAndSendTicket
 import com.lightningkite.services.database.*
 import com.stripe.model.checkout.Session
 import com.stripe.param.checkout.SessionListParams
@@ -15,10 +16,23 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/** Picks up completed checkouts that the webhook missed. */
+/** Picks up completed checkouts that the webhook missed, and ticket emails that failed. */
 object StripeSyncTask : ServerBuilder() {
 
     val syncTask = path.path("stripe-sync") bind ScheduledTask(30.minutes) {
+        // The newest may still be sending.  After a day, it's up to an admin to use "Resend All Tickets".
+        val now = Clock.System.now()
+        Server.purchases.info.table().find(
+            (Purchase.emailSent eq false) and (Purchase.created gt now - 1.days) and (Purchase.created lt now - 10.minutes)
+        ).toList().forEach { purchase ->
+            try {
+                generateAndSendTicket(purchase)
+            } catch (e: Exception) {
+                println("Failed again to send ticket email for purchase ${purchase._id}: ${e.message}")
+                e.printStackTrace()
+            }
+        }
+
         Server.stripeConfig.info.table().find(Condition.Always).toList().forEach { config ->
             try {
                 val startedAt = Clock.System.now()
