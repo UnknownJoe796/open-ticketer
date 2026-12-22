@@ -101,6 +101,18 @@ object TicketRedemptionEndpoints : ServerBuilder() {
 
             val totalRedeemed = existingRedemptions.sumOf { it.quantityRedeemed }
 
+            // The scanner may not have received the answer to its first request.
+            val earlier = existingRedemptions.find { input.attempt != null && it.attempt == input.attempt }
+            if (earlier != null) {
+                return RedeemTicketResult(
+                    success = true,
+                    message = "Already redeemed ${earlier.quantityRedeemed} ticket(s). Remaining: ${purchase.quantity - totalRedeemed}",
+                    redemption = earlier,
+                    purchase = purchase,
+                    remainingQuantity = purchase.quantity - totalRedeemed
+                )
+            }
+
             if (input.quantityToRedeem > purchase.quantity - totalRedeemed) {
                 return RedeemTicketResult(
                     success = false,
@@ -124,7 +136,8 @@ object TicketRedemptionEndpoints : ServerBuilder() {
                 quantityRedeemed = input.quantityToRedeem,
                 scannedByUserId = scanner._id,
                 scannedByName = scanner.name,
-                notes = input.notes
+                notes = input.notes,
+                attempt = input.attempt
             )
 
             try {

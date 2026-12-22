@@ -168,4 +168,6 @@ data class TicketRedemption(
     val scannedByName: String,
     @Index val scannedAt: Instant = Clock.System.now(),
     val notes: String? = null,
+    @Description("Chosen by the scanner's app, so that a check-in it sends again is not counted twice.")
+    val attempt: Uuid? = null,
 ) : HasId<Uuid>

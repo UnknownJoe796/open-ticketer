@@ -102,6 +102,20 @@ class ScanningTest {
     }
 
     @Test
+    fun aCheckInSentAgainCountsOnce() = scenario {
+        val code = qr(purchase(quantity = 2))
+        val input = RedeemTicketInput(code, attempt = Uuid.random())
+        val first = Server.redemptions.redeem.test(auth(scanner), input)
+        val again = Server.redemptions.redeem.test(auth(scanner), input)
+        assertTrue(again.success)
+        assertEquals(first.redemption, again.redemption)
+        assertEquals(1, again.remainingQuantity)
+        assertEquals(1, all(Server.redemptions.info).size)
+
+        assertEquals(0, Server.redemptions.redeem.test(auth(scanner), input.copy(attempt = Uuid.random())).remainingQuantity)
+    }
+
+    @Test
     fun aGroupCanArriveInParts() = scenario {
         val code = qr(purchase(quantity = 5))
         assertEquals(3, redeem(scanner, code, 2).remainingQuantity)

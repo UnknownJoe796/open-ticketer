@@ -130,6 +130,7 @@ class CheckInPage(val organizationId: Uuid, val qrData: String) : Page {
     override val title: Reactive<String> get() = Constant("Check In")
 
     override fun ElementWriter.CanAddTheme.render() {
+        val attempt = Uuid.random()
         val checkedIn = Signal<RedeemTicketResult?>(null)
         val notes = Signal("")
 
@@ -159,7 +160,7 @@ class CheckInPage(val organizationId: Uuid, val qrData: String) : Page {
                     action = Action("Confirm Check-In") {
                         val session = currentSession.await() ?: throw PlainTextException("Not logged in")
                         val result = session.api.ticketRedemption.redeemTicket(
-                            RedeemTicketInput(qrData = qrData, notes = notes.value.takeIf { it.isNotBlank() })
+                            RedeemTicketInput(qrData = qrData, notes = notes.value.takeIf { it.isNotBlank() }, attempt = attempt)
                         )
                         val redemption = result.redemption ?: throw PlainTextException(result.message)
                         session.ticketRedemptions.localUpsert(redemption)

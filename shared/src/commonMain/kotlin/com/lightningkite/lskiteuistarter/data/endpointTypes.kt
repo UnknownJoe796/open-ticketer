@@ -52,7 +52,8 @@ data class VerifyQRResult(
 data class RedeemTicketInput(
     val qrData: String,
     val quantityToRedeem: Int = 1,
-    val notes: String? = null
+    val notes: String? = null,
+    val attempt: Uuid? = null, // send the same one when trying again
 )
 
 @Serializable
