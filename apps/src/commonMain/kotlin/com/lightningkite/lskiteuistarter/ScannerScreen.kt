@@ -30,7 +30,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
         val qrInput = Signal("")
         val errorMessage = Signal<String?>(null)
         val isLoading = Signal(false)
-        val lastScannedValue = Signal<String?>(null)
+        val lastScannedValue = Signal("")
         val manualMode = Signal(false)
 
         reactive {
@@ -44,6 +44,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
             if (qrData.isBlank()) return
             if (isLoading.value) return
 
+            lastScannedValue.value = qrData
             isLoading.value = true
             errorMessage.value = null
 
@@ -54,6 +55,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                         .verifyQRCode(VerifyQRInput(qrData = qrData))
                 } catch (e: Exception) {
                     errorMessage.value = e.message ?: "Failed to verify ticket"
+                    lastScannedValue.value = "" // so the camera tries this ticket again
                 } finally {
                     isLoading.value = false
                 }
@@ -81,7 +83,6 @@ class ScannerPage(val organizationId: Uuid) : Page {
                                 val rawValue = results.firstOrNull()?.rawValue ?: return@onBarcode
                                 if (isLoading.value) return@onBarcode
                                 if (rawValue == lastScannedValue.value) return@onBarcode
-                                lastScannedValue.value = rawValue
                                 verifyQR(rawValue)
                             }
                         }
@@ -187,15 +188,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                     shownWhen { (scanResult()?.remainingQuantity ?: 0) > 0 }.important.button {
                         centered.text("Check In (1)")
                         onClick {
-                            val purchase = scanResult.await()?.purchase ?: return@onClick
-                            context.pageNavigator.navigate(
-                                CheckInPage(
-                                    purchaseId = purchase._id,
-                                    organizationId = organizationId,
-                                    eventId = purchase.eventId,
-                                    quantity = 1
-                                )
-                            )
+                            context.pageNavigator.navigate(CheckInPage(organizationId, lastScannedValue.value))
                         }
                     }
 
@@ -219,7 +212,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
                     onClick {
                         scanResult.value = null
                         qrInput.value = ""
-                        lastScannedValue.value = null
+                        lastScannedValue.value = ""
                         errorMessage.value = null
                     }
                 }

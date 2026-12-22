@@ -1,4 +1,3 @@
-// Purchase details screen showing ticket info and redemption history
 package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.kiteui.Routable
@@ -10,6 +9,8 @@ import com.lightningkite.kiteui.reactive.*
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.field
+import com.lightningkite.lskiteuistarter.data.RedeemTicketInput
+import com.lightningkite.lskiteuistarter.data.RedeemTicketResult
 import com.lightningkite.lskiteuistarter.sdk.currentSession
 import com.lightningkite.lskiteuistarter.sdk.currentSessionNotNull
 import com.lightningkite.reactive.context.await
@@ -127,14 +128,9 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
                         centered.text("Check In")
                         onClick {
                             val p = purchase.await() ?: return@onClick
-                            context.pageNavigator.navigate(
-                                CheckInPage(
-                                    purchaseId = p._id,
-                                    organizationId = p.organizationId,
-                                    eventId = p.eventId,
-                                    quantity = 1
-                                )
-                            )
+                            val qrData = p.qrCodeData
+                                ?: throw PlainTextException("This purchase has no ticket yet, because its email could not be sent.")
+                            context.pageNavigator.navigate(CheckInPage(p.organizationId, qrData))
                         }
                     }
                 }
@@ -143,17 +139,12 @@ class PurchaseDetailsPage(val purchaseId: Uuid) : Page {
     }
 }
 
-@Routable("/checkin/{purchaseId}/{organizationId}/{eventId}/{quantity}")
-class CheckInPage(
-    val purchaseId: Uuid,
-    val organizationId: Uuid,
-    val eventId: String,
-    val quantity: Int = 1
-) : Page {
+@Routable("/checkin/{organizationId}/{qrData}")
+class CheckInPage(val organizationId: Uuid, val qrData: String) : Page {
     override val title: Reactive<String> get() = Constant("Check In")
 
     override fun ElementWriter.CanAddTheme.render() {
-        val isSuccess = Signal(false)
+        val checkedIn = Signal<RedeemTicketResult?>(null)
         val notes = Signal("")
 
         reactive {
@@ -162,74 +153,56 @@ class CheckInPage(
         }
 
         col {
-            row {
+            shownWhen { checkedIn() == null }.col {
+                card.col {
+                    centered.h3("Check in 1 ticket?")
+
+                    separator()
+
+                    field("Notes (optional)") {
+                        textArea {
+                            hint = "Add any notes..."
+                            keyboardHints = KeyboardHints.paragraph
+                            content bind notes
+                        }
+                    }
+                }
+
+                important.button {
+                    centered.text("Confirm Check-In")
+                    action = Action("Confirm Check-In") {
+                        val session = currentSession.await() ?: throw PlainTextException("Not logged in")
+                        val result = session.api.ticketRedemption.redeemTicket(
+                            RedeemTicketInput(qrData = qrData, notes = notes.value.takeIf { it.isNotBlank() })
+                        )
+                        val redemption = result.redemption ?: throw PlainTextException(result.message)
+                        session.ticketRedemptions.localUpsert(redemption)
+                        checkedIn.value = result
+                    }
+                }
+
                 button {
-                    icon({ Icon.arrowBack }, "Back")
+                    centered.text("Cancel")
                     onClick { context.pageNavigator.goBack() }
                 }
-                centered.expanding.h2("Confirm Check-In")
-                space()
             }
 
-            centered.expanding.col {
-                shownWhen { !isSuccess() }.col {
-                    card.col {
-                        centered.h3("Check in $quantity ticket(s)?")
+            shownWhen { checkedIn() != null }.card.col {
+                centered.affirmative.h2("Check-In Complete!")
+                centered.text { ::content { "Tickets left on this purchase: ${checkedIn()?.remainingQuantity}" } }
 
-                        separator()
+                separator()
 
-                        field("Notes (optional)") {
-                            textArea {
-                                hint = "Add any notes..."
-                                keyboardHints = KeyboardHints.paragraph
-                                content bind notes
-                            }
-                        }
-                    }
-
-                    separator()
-
-                    important.button {
-                        centered.text("Confirm Check-In")
-                        action = Action("Confirm Check-In") {
-                            val session = currentSession.await() ?: throw PlainTextException("Not logged in")
-                            val user = session.api.userAuth.getSelf()
-
-                            session.ticketRedemptions.insert(
-                                TicketRedemption(
-                                    eventId = eventId,
-                                    purchaseId = purchaseId,
-                                    quantityRedeemed = quantity,
-                                    scannedByUserId = session.userId,
-                                    scannedByName = user.name,
-                                    notes = notes.value.takeIf { it.isNotBlank() }
-                                )
-                            )
-
-                            isSuccess.value = true
-                        }
-                    }
-
-                    button {
-                        centered.text("Cancel")
-                        onClick { context.pageNavigator.goBack() }
-                    }
+                important.button {
+                    centered.text("Scan Another")
+                    onClick { context.pageNavigator.navigate(ScannerPage(organizationId)) }
                 }
 
-                shownWhen { isSuccess() }.card.col {
-                    centered.affirmative.h2("Check-In Complete!")
-                    centered.text("$quantity ticket(s) checked in successfully")
-
-                    separator()
-
-                    button {
-                        centered.text("Scan Another")
-                        onClick { context.pageNavigator.navigate(ScannerPage(organizationId)) }
-                    }
-
-                    button {
-                        centered.text("View Purchase")
-                        onClick { context.pageNavigator.navigate(PurchaseDetailsPage(purchaseId)) }
+                button {
+                    centered.text("View Purchase")
+                    onClick {
+                        val purchase = checkedIn.value?.purchase ?: return@onClick
+                        context.pageNavigator.navigate(PurchaseDetailsPage(purchase._id))
                     }
                 }
             }

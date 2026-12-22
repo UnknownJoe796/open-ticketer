@@ -51,12 +51,12 @@ class TicketingFlowTest {
     @Test
     fun createsAnOrganizationAndAnEvent() = integrationTest(
         initialPage = CreateOrganizationPage(),
-        setup = { loginAs(createUser("Root Admin", UserRole.Admin)) },
+        setup = { loginAs(createUser("Olivia Organizer")) },
     ) { server ->
         waitForText("Organization Name")
         type(findAll("TextInput").single().path, "Ball Committee")
         press("Create Organization")
-        waitForText("Root Admin")
+        waitForText("Olivia Organizer")
 
         press("Manage Events")
         waitForText("No events yet")
@@ -93,7 +93,7 @@ class TicketingFlowTest {
             waitForText("Betty Buyer")
 
             press("Check In (1)")
-            waitForText("Check in 1 ticket(s)?")
+            waitForText("Check in 1 ticket?")
             press("Confirm Check-In")
             waitForText("Check-In Complete!")
 
@@ -120,5 +120,50 @@ class TicketingFlowTest {
         type(findAll("TextArea").first().path, "not a ticket")
         press("Verify Ticket")
         waitForText("Invalid Ticket")
+    }
+
+    @Test
+    fun aTicketUsedAtAnotherDoorIsRefused() {
+        lateinit var scanner: User
+        lateinit var qr: String
+        integrationTest(
+            initialPage = ScannerPage(org._id),
+            setup = {
+                scanner = createUser("Sam Scanner")
+                seedOrganization(scanner, OrgRole.Scanner)
+                qr = generateQRData(purchase)
+                loginAs(scanner)
+            },
+        ) { server ->
+            press("Enter manually")
+            waitForText("Paste the QR code data below.")
+            type(findAll("TextArea").first().path, qr)
+            press("Verify Ticket")
+            press("Check In (1)")
+            waitForText("Confirm Check-In")
+
+            server.execute {
+                Server.redemptions.info.table().insertOne(
+                    TicketRedemption(eventId = event._id, purchaseId = purchase._id, quantityRedeemed = 3, scannedByUserId = scanner._id, scannedByName = "Other Door")
+                )
+            }
+            press("Confirm Check-In")
+            delay(1000)
+            assertEquals(emptyList(), findAll("Check-In Complete!"))
+            assertEquals(listOf(3), server.execute { Server.redemptions.info.table().find(Condition.Always).toList() }.map { it.quantityRedeemed })
+        }
+    }
+
+    @Test
+    fun everyPageOpensFromItsAddress() {
+        val pages = listOf(
+            LandingPage(), LoginPage(), HomePage(), OrganizationsPage(), CreateOrganizationPage(), OrganizationDetailsPage(org._id),
+            AddMemberPage(org._id), StripeConfigPage(org._id), EventsListPage(org._id), CreateEventPage(org._id),
+            ScannerPage(org._id), CheckInPage(org._id, "aGFsZg.c2lnbmF0dXJl_-"), PurchaseDetailsPage(purchase._id),
+        )
+        for (page in pages) {
+            val address = AutoRoutes.render(page)!!.urlLikePath
+            assertEquals(page::class, AutoRoutes.parse(address)?.let { it::class }, address.render())
+        }
     }
 }
