@@ -1,6 +1,8 @@
 // by Claude - Stripe configuration endpoints with encrypted API key storage
 package com.lightningkite.lskiteuistarter.data
 
+import com.lightningkite.lightningserver.ForbiddenException
+import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -62,7 +64,7 @@ object StripeConfigEndpoints : ServerBuilder() {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
             if (!isOrgAdmin && !isSystemAdmin) {
-                throw IllegalAccessException("Only organization admins can configure Stripe")
+                throw ForbiddenException("Only organization admins can configure Stripe")
             }
 
             // Encrypt the API key using secretBasis
@@ -118,12 +120,12 @@ object StripeConfigEndpoints : ServerBuilder() {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
             if (!isMember && !isSystemAdmin) {
-                throw IllegalAccessException("Only organization members can view config")
+                throw ForbiddenException("Only organization members can view config")
             }
 
             val config = Server.stripeConfig.info.table()
                 .find(StripeConfig.organizationId eq organizationId)
-                .firstOrNull() ?: throw NoSuchElementException("No Stripe config found for organization")
+                .firstOrNull() ?: throw NotFoundException("No Stripe config found for organization")
 
             StripeConfigPublic(
                 _id = config._id,

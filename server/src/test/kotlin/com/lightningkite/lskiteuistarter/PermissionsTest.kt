@@ -140,4 +140,32 @@ class PermissionsTest {
         assertEquals(listOf(created), Server.organizations.rest.query.test(auth(stranger), Query()))
         Server.events.rest.insert.test(auth(stranger), EventWithTickets("prod_strange", created._id, "Strange Night"))
     }
+
+    @Test
+    fun refusalsSayWhy() = scenario {
+        suspend fun refusal(action: suspend () -> Unit) =
+            assertIs<HttpStatusException>(runCatching { action() }.exceptionOrNull()).let { it.status to it.message }
+
+        val add = AddMemberInput(org._id, "stranger@example.com", OrgRole.Scanner)
+        assertEquals(
+            HttpStatus.Forbidden to "Only organization admins can add members",
+            refusal { Server.memberships.addMember.test(auth(scanner), add) },
+        )
+        assertEquals(
+            HttpStatus.NotFound to "Nobody has signed in as nobody@example.com yet. Ask them to sign in once, then add them.",
+            refusal { Server.memberships.addMember.test(auth(orgAdmin), add.copy(userEmail = "nobody@example.com")) },
+        )
+        assertEquals(
+            HttpStatus.BadRequest to "scanner@example.com is already a member of this organization",
+            refusal { Server.memberships.addMember.test(auth(orgAdmin), add.copy(userEmail = "scanner@example.com")) },
+        )
+        assertEquals(
+            HttpStatus.BadRequest to "'not an email' is not an email address",
+            refusal { Server.memberships.addMember.test(auth(orgAdmin), add.copy(userEmail = "not an email")) },
+        )
+        assertEquals(
+            HttpStatus.Forbidden to "Only organization admins can configure Stripe",
+            refusal { Server.stripeConfig.setKey.test(auth(scanner), SetStripeKeyInput(org._id, "sk", "whsec")) },
+        )
+    }
 }

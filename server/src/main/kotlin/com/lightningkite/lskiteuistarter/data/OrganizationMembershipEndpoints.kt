@@ -1,6 +1,9 @@
 // by Claude - Organization membership management endpoints
 package com.lightningkite.lskiteuistarter.data
 
+import com.lightningkite.lightningserver.BadRequestException
+import com.lightningkite.lightningserver.ForbiddenException
+import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.id
 import com.lightningkite.lightningserver.auth.require
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -11,7 +14,7 @@ import com.lightningkite.lightningserver.typed.auth
 import com.lightningkite.lightningserver.typed.modelInfo
 import com.lightningkite.lskiteuistarter.*
 import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
-import com.lightningkite.services.data.toEmailAddress
+import com.lightningkite.services.data.toEmailAddressOrNull
 import com.lightningkite.services.database.*
 import kotlinx.coroutines.flow.firstOrNull
 import kotlin.uuid.Uuid
@@ -53,21 +56,22 @@ object OrganizationMembershipEndpoints : ServerBuilder() {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
             if (!isOrgAdmin && !isSystemAdmin) {
-                throw IllegalAccessException("Only organization admins can add members")
+                throw ForbiddenException("Only organization admins can add members")
             }
 
-            // Find user by email
+            val email = input.userEmail.toEmailAddressOrNull()
+                ?: throw BadRequestException("'${input.userEmail}' is not an email address")
             val targetUser = Server.users.info.table()
-                .find(User.email eq input.userEmail.toEmailAddress())
+                .find(User.email eq email)
                 .firstOrNull()
-                ?: throw IllegalArgumentException("User with email '${input.userEmail}' not found")
+                ?: throw NotFoundException("Nobody has signed in as $email yet. Ask them to sign in once, then add them.")
 
             // Check if membership already exists
             val existing = Server.memberships.info.table()
                 .find((OrganizationMembership.organizationId eq input.organizationId) and (OrganizationMembership.userId eq targetUser._id)).firstOrNull()
 
             if (existing != null) {
-                throw IllegalArgumentException("User is already a member of this organization")
+                throw BadRequestException("$email is already a member of this organization")
             }
 
             // Create membership
