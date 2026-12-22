@@ -1,7 +1,7 @@
 
 plugins {
-    alias(libs.plugins.kotlinJvm)
-    alias(libs.plugins.serialization)
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     application
 }
@@ -16,37 +16,33 @@ application {
 }
 
 dependencies {
-
     implementation(project(":shared"))
-    implementation(libs.kotliner.cli)
-    implementation(libs.csvDurable)
-    implementation(libs.lightningServer.core)
-    implementation(libs.lightningServer.typed)
-    implementation(libs.lightningServer.files)
-    implementation(libs.lightningServer.media)
-    implementation(libs.lightningServer.sessions)
-    implementation(libs.lightningServer.sessions.email)
-    implementation(libs.lightningServer.sessions.sms)
-    implementation(libs.lightningServer.engine.aws)
-    implementation(libs.lightningServer.secretSource.aws)
-    implementation(libs.lightningServer.engine.netty)
-    implementation(libs.lightningServer.engine.ktor)
-    implementation(libs.lightningServer.client.serverUtils)
-    implementation(libs.services.database)
-    implementation(libs.services.database.jsonfile)
-    implementation(libs.services.database.mongodb)
-    implementation(libs.services.notifications.firebase)
-    implementation(libs.services.email.javasmtp)
-    implementation(libs.services.files.s3)
-    implementation(libs.kotliner.cli)
+    implementation(libs.csv.durable)
+    implementation(lk.lightningserver.core.asProvider())
+    implementation(lk.lightningserver.engine.aws.serverless)
+    implementation(lk.lightningserver.engine.ktor)
+    implementation(lk.lightningserver.engine.netty)
+    implementation(lk.lightningserver.files.asProvider())
+    implementation(lk.lightningserver.media.asProvider())
+    implementation(lk.lightningserver.secret.source.aws)
+    implementation(lk.lightningserver.server.client.utils)
+    implementation(lk.lightningserver.sessions.asProvider())
+    implementation(lk.lightningserver.sessions.email)
+    implementation(lk.lightningserver.sessions.sms)
+    implementation(lk.lightningserver.sessions.totp)
+    implementation(lk.lightningserver.typed.asProvider())
+    implementation(lk.services.database.asProvider())
+    implementation(lk.services.database.jsonfile)
+    implementation(lk.services.database.mongodb)
+    implementation(lk.services.email.javasmtp)
+    implementation(lk.services.files.s3)
+    implementation(lk.services.notifications.fcm)
+    implementation(libs.stripe)
     implementation(libs.aws.signin)
+    implementation(libs.zxing.core)
+    implementation(libs.zxing.javase)
 
-    // by Claude - Open Ticketer dependencies
-    implementation("com.stripe:stripe-java:31.4.1")
-    implementation("com.google.zxing:core:3.5.3")
-    implementation("com.google.zxing:javase:3.5.3")
-
-    ksp(libs.services.database.processor)
+    ksp(lk.services.database.processor)
 
     api(libs.kotliner.cli)
     testImplementation(kotlin("test"))
@@ -70,35 +66,42 @@ tasks.named<JavaExec>("run") {
 tasks.getByName<Zip>("distZip"){
     archiveFileName.set("server.zip")
 }
-tasks.create("generateSdk", JavaExec::class.java) {
+tasks.register("generateSdk", JavaExec::class.java) {
     group = "deploy"
     classpath(sourceSets.main.get().runtimeClasspath)
     mainClass.set("com.lightningkite.lskiteuistarter.MainKt")
     args("sdk")
     workingDir(project.rootDir)
 }
-tasks.create("serve", JavaExec::class.java) {
+tasks.register("serve", JavaExec::class.java) {
     group = "application"
     classpath(sourceSets.main.get().runtimeClasspath)
     mainClass.set("com.lightningkite.lskiteuistarter.MainKt")
     args("serve")
     workingDir(project.rootDir)
 }
-// by Claude - deployment tasks
-tasks.create("prepareTerraform", JavaExec::class.java) {
+tasks.register("dev", JavaExec::class.java) {
+    group = "application"
+    description = "Prepare the database, then run the server"
+    classpath(sourceSets.main.get().runtimeClasspath)
+    mainClass.set("com.lightningkite.lskiteuistarter.MainKt")
+    args("dev")
+    workingDir(project.rootDir)
+}
+tasks.register("prepareTerraform", JavaExec::class.java) {
     group = "deploy"
     classpath(sourceSets.main.get().runtimeClasspath)
     mainClass.set("com.lightningkite.lskiteuistarter.IvieleagueEnvPrepare")
     workingDir(project.rootDir)
 }
-tasks.create("deploy", JavaExec::class.java) {
+tasks.register("deploy", JavaExec::class.java) {
     group = "deploy"
     classpath(sourceSets.main.get().runtimeClasspath)
     mainClass.set("com.lightningkite.lskiteuistarter.IvieleagueEnvDeploy")
     workingDir(project.rootDir)
     dependsOn("lambda")
 }
-tasks.create("editVars", JavaExec::class.java) {
+tasks.register("editVars", JavaExec::class.java) {
     group = "deploy"
     classpath(sourceSets.main.get().runtimeClasspath)
     mainClass.set("com.lightningkite.lskiteuistarter.IvieleagueEnvEdit")
@@ -106,7 +109,7 @@ tasks.create("editVars", JavaExec::class.java) {
     standardInput = System.`in`
 }
 
-tasks.create("lambda", Copy::class.java) {
+tasks.register("lambda", Copy::class.java) {
     group = "deploy"
     this.destinationDir = project.buildDir.resolve("dist/lambda")
     val jarTask = tasks.getByName("jar")

@@ -8,7 +8,7 @@ import com.lightningkite.lightningserver.definition.generalSettings
 import com.lightningkite.lightningserver.typed.ModelRestEndpoints
 import com.lightningkite.lightningserver.typed.auth
 import com.lightningkite.lightningserver.typed.modelInfo
-import com.lightningkite.lightningserver.typed.startupOnce
+import com.lightningkite.lightningserver.typed.predeployOnce
 import com.lightningkite.lskiteuistarter.*
 import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
 import com.lightningkite.lskiteuistarter._id
@@ -17,7 +17,6 @@ import com.lightningkite.lskiteuistarter.role
 import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.ModelPermissions
-import com.lightningkite.services.database.condition
 import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.insertOne
 import com.lightningkite.services.database.inside
@@ -29,11 +28,12 @@ object UserEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo(
         auth = UserAuth.require(),
+        tableName = "User",
         permissions = {
             val allowedRoles = UserRole.entries.filter { it <= auth.userRole() }
             val admin: Condition<User> =
-                if (this.auth.userRole() >= UserRole.Admin) condition { it.role inside allowedRoles } else Condition.Never
-            val self = condition<User> { it._id eq auth.id }
+                if (this.auth.userRole() >= UserRole.Admin) User.role inside allowedRoles else Condition.Never
+            val self = User._id eq auth.id
             ModelPermissions(
                 create = admin,
                 read = admin or self,
@@ -49,10 +49,10 @@ object UserEndpoints : ServerBuilder() {
     val rest = path include ModelRestEndpoints(info)
 //    val socketUpdates = ModelRestUpdatesWebsocket(path, Server.database, info)
 
-    val initAdminUser = path.path("initAdminUser") bind startupOnce(Server.database) {
+    val initAdminUser = path.path("initAdminUser") bind predeployOnce(Server.database) {
         println("Adding user")
         val email = "joseph+root@lightningkite.com".toEmailAddress()
-        info.table().deleteMany(condition { it.email.eq(email) })
+        info.table().deleteMany(User.email.eq(email))
         info.table().insertOne(
             User(
                 _id = Uuid.Companion.fromLongs(0L, 10L),

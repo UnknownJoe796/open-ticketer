@@ -38,9 +38,7 @@ object TicketScannerEndpoint : ServerBuilder() {
 
             // Check if user is a member of the purchase's organization
             val isMember = Server.memberships.info.table()
-                .find(condition {
-                    (it.organizationId eq purchase.organizationId) and (it.userId eq auth.id)
-                }).firstOrNull() != null
+                .find((OrganizationMembership.organizationId eq purchase.organizationId) and (OrganizationMembership.userId eq auth.id)).firstOrNull() != null
 
             if (!isMember) {
                 return@ApiHttpHandler VerifyQRResult(
@@ -51,7 +49,7 @@ object TicketScannerEndpoint : ServerBuilder() {
 
             // Get all redemptions for this purchase
             val redemptions = Server.redemptions.info.table()
-                .find(condition { it.purchaseId eq purchase._id })
+                .find(TicketRedemption.purchaseId eq purchase._id)
                 .toList()
 
             val totalRedeemed = redemptions.sumOf { it.quantityRedeemed }

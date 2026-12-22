@@ -1,9 +1,10 @@
 package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.lightningserver.http.*
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.test
 import com.lightningkite.lightningserver.settings.set
-import com.lightningkite.services.data.EmailAddress
+import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.Database
 import com.lightningkite.services.database.insertOne
 import com.lightningkite.services.database.jsonfile.JsonFileDatabase
@@ -23,33 +24,35 @@ class SoldOutRedirectTest {
         lateinit var response: HttpResponse
         Server.test(settings = { Server.database set Database.Settings("ram") }) {
             runBlocking {
-                val org = Organization(name = "Test Org")
-                Server.organizations.info.table().insertOne(org)
-                Server.stripeConfig.info.table().insertOne(
-                    StripeConfig(organizationId = org._id, encryptedApiKey = "", webhookSecret = "")
-                )
-                Server.events.info.table().insertOne(
-                    EventWithTickets(
-                        _id = "prod_test",
-                        organizationId = org._id,
-                        name = "Test Ball",
-                        ticketLimit = limit,
-                        soldOutUrl = soldOutUrl,
+                execute {
+                    val org = Organization(name = "Test Org")
+                    Server.organizations.info.table().insertOne(org)
+                    Server.stripeConfig.info.table().insertOne(
+                        StripeConfig(organizationId = org._id, encryptedApiKey = "", webhookSecret = "")
                     )
-                )
-                Server.purchases.info.table().insertOne(
-                    Purchase(
-                        eventId = "prod_test",
-                        stripeCheckoutSessionId = "cs_test",
-                        organizationId = org._id,
-                        quantity = sold,
-                        customerEmail = EmailAddress("guest@example.com"),
-                        customerName = null,
-                        amountTotal = 0,
-                        currency = "usd",
-                        purchasedAt = Clock.System.now(),
+                    Server.events.info.table().insertOne(
+                        EventWithTickets(
+                            _id = "prod_test",
+                            organizationId = org._id,
+                            name = "Test Ball",
+                            ticketLimit = limit,
+                            soldOutUrl = soldOutUrl,
+                        )
                     )
-                )
+                    Server.purchases.info.table().insertOne(
+                        Purchase(
+                            eventId = "prod_test",
+                            stripeCheckoutSessionId = "cs_test",
+                            organizationId = org._id,
+                            quantity = sold,
+                            customerEmail = "guest@example.com".toEmailAddress(),
+                            customerName = null,
+                            amountTotal = 0,
+                            currency = "usd",
+                            purchasedAt = Clock.System.now(),
+                        )
+                    )
+                }
                 response = Server.checkoutBridge.buy.test(
                     queryParameters = QueryParameters(listOf("event" to "prod_test", "quantity" to requested.toString()))
                 )

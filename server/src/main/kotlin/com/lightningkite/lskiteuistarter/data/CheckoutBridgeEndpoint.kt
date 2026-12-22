@@ -49,7 +49,7 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
 
         // 3. Get Stripe API key
         val config = Server.stripeConfig.info.table()
-            .find(condition { it.organizationId eq event.organizationId }).firstOrNull()
+            .find(StripeConfig.organizationId eq event.organizationId).firstOrNull()
             ?: return@HttpHandler HttpResponse.plainText(
                 "No Stripe configuration found for this event's organization",
                 HttpStatus.NotFound
@@ -57,7 +57,7 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
 
         // 4. Enforce ticket limit — sum existing purchases for this event
         val existingPurchases = Server.purchases.info.table()
-            .find(condition { it.eventId eq eventId }).toList()
+            .find(Purchase.eventId eq eventId).toList()
         val totalSold = existingPurchases.sumOf { it.quantity }
         if (totalSold + quantity > event.ticketLimit) {
             val remaining = (event.ticketLimit - totalSold).coerceAtLeast(0)
@@ -238,7 +238,7 @@ object CheckoutBridgeEndpoint : ServerBuilder() {
             ?: return@HttpHandler HttpResponse.plainText("Event not found", HttpStatus.NotFound)
 
         val config = Server.stripeConfig.info.table()
-            .find(condition { it.organizationId eq event.organizationId }).firstOrNull()
+            .find(StripeConfig.organizationId eq event.organizationId).firstOrNull()
             ?: return@HttpHandler HttpResponse.plainText(
                 "No Stripe configuration found",
                 HttpStatus.NotFound

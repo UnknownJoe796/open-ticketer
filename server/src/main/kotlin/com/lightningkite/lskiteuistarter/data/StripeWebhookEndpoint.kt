@@ -90,7 +90,7 @@ object StripeWebhookEndpoint : ServerBuilder() {
         val sessionId = session.getId()
 
         val existing = Server.purchases.info.table()
-            .find(condition { it.stripeCheckoutSessionId eq sessionId }).firstOrNull()
+            .find(Purchase.stripeCheckoutSessionId eq sessionId).firstOrNull()
 
         if (existing != null) {
             println("Purchase already exists for session $sessionId")

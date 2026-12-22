@@ -1,10 +1,12 @@
 // by Claude - Unit tests for QR code generation and verification
 package com.lightningkite.lskiteuistarter
 
-import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.ServerRuntime
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.test
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lskiteuistarter.utils.*
+import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.Database
 import com.lightningkite.services.database.jsonfile.JsonFileDatabase
 import kotlinx.coroutines.runBlocking
@@ -23,10 +25,9 @@ class QRCodeTest {
         JsonFileDatabase
     }
 
-    private inline fun testServer(crossinline action: suspend context(TestRunner<Server>) Server.() -> Unit) {
+    private inline fun testServer(crossinline action: suspend context(ServerRuntime) () -> Unit) {
         Server.test(settings = { Server.database set Database.Settings("ram") }) {
-            val server = this
-            runBlocking { with(server) { action() } }
+            runBlocking { execute { action() } }
         }
     }
 
@@ -36,7 +37,7 @@ class QRCodeTest {
         stripeCheckoutSessionId = sessionId,
         organizationId = Uuid.random(),
         quantity = 2,
-        customerEmail = com.lightningkite.services.data.EmailAddress("test@example.com"),
+        customerEmail = "test@example.com".toEmailAddress(),
         customerName = "Test User",
         amountTotal = 5000,
         currency = "usd",

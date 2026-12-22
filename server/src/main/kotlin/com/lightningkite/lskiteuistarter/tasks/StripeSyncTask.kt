@@ -60,7 +60,7 @@ object StripeSyncTask : ServerBuilder() {
 
                         // Check if purchase already exists
                         val existing = Server.purchases.info.table()
-                            .find(condition { it.stripeCheckoutSessionId eq sessionId }).firstOrNull()
+                            .find(Purchase.stripeCheckoutSessionId eq sessionId).firstOrNull()
 
                         if (existing == null) {
                             // by Claude - get product details from line items, sum quantities across all
@@ -113,8 +113,8 @@ object StripeSyncTask : ServerBuilder() {
 
                 // Update last synced timestamp
                 Server.stripeConfig.info.table().updateOne(
-                    condition { it._id eq config._id },
-                    modification {
+                    StripeConfig._id eq config._id,
+                    Modification {
                         it.lastSyncedAt assign kotlin.time.Clock.System.now()
                     }
                 )

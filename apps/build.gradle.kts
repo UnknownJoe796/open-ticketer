@@ -1,17 +1,26 @@
 import com.lightningkite.kiteui.KiteUiPluginExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.cocoapods.CocoapodsExtension
 import java.nio.file.Files
 import java.util.*
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnLockMismatchReport
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 
+// KMP currently doesn't disable iOS target and dependency resolution correctly when not on a mac.
+// So we work around it on non mac machines with this check
+val iosEnabled: Boolean by rootProject.extra
+
 plugins {
-    alias(libs.plugins.androidApp)
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.serialization)
-    alias(libs.plugins.kotlinCocoapods)
-    alias(libs.plugins.kiteui)
-    alias(libs.plugins.kjsplain)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.kfc)
+    alias(lk.plugins.kiteui)
+    alias(libs.plugins.kotlin.js.plain.objects)
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
+
+    if (System.getProperty("os.name").contains("Mac", ignoreCase = true)) {
+        alias(libs.plugins.kotlin.cocoapods)
+    }
 }
 
 group = "com.lightningkite.lskiteuistarter"
@@ -23,10 +32,22 @@ repositories {
 
 kotlin {
     applyDefaultHierarchyTemplate()
-    androidTarget()
-    iosX64()
-    iosArm64()
-    iosSimulatorArm64()
+    jvm("jvmSsr")
+    android {
+        // Must match the KiteUI packageName below: the generated Resources.android.kt uses an unqualified R.
+        namespace = "com.lightningkite.lskiteuistarter"
+        compileSdk = 37
+        minSdk = 26
+        enableCoreLibraryDesugaring = true
+        androidResources { enable = true }
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
     js {
         binaries.executable()
         browser {
@@ -39,129 +60,89 @@ kotlin {
     }
 
     sourceSets {
-        val commonMain by getting {
+        val commonMain = getByName("commonMain") {
             dependencies {
-                api(libs.kiteui)
-                api(libs.kiteui.camera)
-                api(libs.csvDurable)
-                api(libs.lightningServer.core.shared)
-                api(libs.lightningServer.typed.shared)
-                api(libs.lightningServer.sessions.shared)
-                api(libs.lightningServer.client)
+                api(lk.kiteui.library.asProvider())
+                api(lk.kiteui.library.camera)
+                api(libs.csv.durable)
+                api(lk.lightningserver.core.shared)
+                api(lk.lightningserver.typed.shared)
+                api(lk.lightningserver.sessions.shared)
+                api(lk.lightningserver.client)
                 api(project(":shared"))
             }
         }
-        val androidMain by getting {
+        val androidMain = getByName("androidMain") {
             dependencies {
                 api(libs.firebase.messaging.ktx)
             }
         }
-        val iosMain by getting {
-            dependencies {
+        if (iosEnabled) {
+            val iosMain = getByName("iosMain") {
+                dependencies {
+                }
             }
         }
-        val jsMain by getting {
+        val jsMain = getByName("jsMain") {
             dependencies {
                 implementation(npm("firebase", "10.7.1"))
             }
         }
 
 
-        val commonTest by getting {
+        val commonTest = getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
             }
         }
     }
 
-    cocoapods {
-        // Required properties
-        // Specify the required Pod version here. Otherwise, the Gradle project version is used.
-        version = "1.0"
-        summary = "Some description for a Kotlin/Native module"
-        homepage = "Link to a Kotlin/Native module homepage"
-        ios.deploymentTarget = "14.0"
+    if (iosEnabled) {
+        // We have to manually call this because the shortcut isn't available when plugin is not applied and gradle will
+        // fail even behind the if check
+        (this as ExtensionAware).extensions.configure<CocoapodsExtension>("cocoapods", {
+            // Required properties
+            // Specify the required Pod version here. Otherwise, the Gradle project version is used.
+            version = "1.0"
+            summary = "Open Ticketer"
+            homepage = "https://ticketer.ivieleague.com"
+            ios.deploymentTarget = "15.0"
 
-        // Optional properties
-        // Configure the Pod name here instead of changing the Gradle project name
-        name = "apps"
+            // Optional properties
+            // Configure the Pod name here instead of changing the Gradle project name
+            name = "apps"
 
-        framework {
-            baseName = "apps"
-            export(project(":shared"))
-            export(libs.kiteui)
-            export(libs.lightningServer.client)
-//            podfile = project.file("../example-app-ios/Podfile")
-        }
+            framework {
+                baseName = "apps"
+                export(project(":shared"))
+                export(lk.kiteui.library.asProvider())
+                export(lk.lightningserver.client)
+            }
+        })
     }
+
     compilerOptions {
         optIn.add("kotlin.time.ExperimentalTime")
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
-        optIn.add("com.lightningkite.kiteui.ExperimentalKiteUi") // by Claude - for camera preview
+        optIn.add("com.lightningkite.kiteui.ExperimentalKiteUi")
         freeCompilerArgs.add("-Xcontext-parameters")
     }
 }
 
-android {
-    namespace = "com.lightningkite.lskiteuistarter"
-    compileSdk = 36
-
-    defaultConfig {
-        applicationId = "com.lightningkite.lskiteuistarter"
-        minSdk = 26
-        targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
-
-        testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
-    }
-
-    packaging {
-        resources.excludes.add("com/lightningkite/lightningserver/lightningdb.txt")
-        resources.excludes.add("com/lightningkite/lightningserver/lightningdb-log.txt")
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
-    }
-    val props = project.rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { stream ->
-        Properties().apply { load(stream) }
-    }
-    if (props != null && props.getProperty("signingKeystore") != null) {
-        signingConfigs {
-            this.create("release") {
-                storeFile = project.rootProject.file(props.getProperty("signingKeystore"))
-                storePassword = props.getProperty("signingPassword")
-                keyAlias = props.getProperty("signingAlias")
-                keyPassword = props.getProperty("signingAliasPassword")
-            }
-        }
-        buildTypes {
-            this.getByName("release") {
-                this.isMinifyEnabled = false
-                this.proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-                this.signingConfig = signingConfigs.getByName("release")
-            }
-        }
-    }
-
-    dependencies {
-        coreLibraryDesugaring(libs.desugarJdkLibs)
-    }
+dependencies {
+    coreLibraryDesugaring(libs.desugarJdkLibs)
 }
 
 rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
-    rootProject.the<YarnRootExtension>().yarnLockMismatchReport =
+    rootProject.the<YarnRootExtension>().yarnLockMismatchReportProperty =
         YarnLockMismatchReport.WARNING
-    rootProject.the<YarnRootExtension>().reportNewYarnLock = true
-    rootProject.the<YarnRootExtension>().yarnLockAutoReplace = true
+    rootProject.the<YarnRootExtension>().reportNewYarnLockProperty = true
+    rootProject.the<YarnRootExtension>().yarnLockAutoReplaceProperty = true
 }
 
 configure<KiteUiPluginExtension> {
     this.packageName = "com.lightningkite.lskiteuistarter"
-    this.iosProjectRoot = project.file("./ios/app")
+    this.iosProjectRoot = project.file("../apps-ios/app")
 }
 
 // Create symlink for Kotlin/JS source maps to resolve correctly
@@ -195,9 +176,10 @@ tasks.matching { it.name == "jsViteDev" || it.name == "jsBrowserDevelopmentRun" 
 }
 
 fun env(name: String, profile: String) {
-    tasks.create("deployWeb${name}Init", Exec::class.java) {
+    tasks.register("deployWeb${name}Init", Exec::class.java) {
         group = "deploy"
-        this.dependsOn("jsBrowserProductionVite")  // by Claude - fixed task name
+        description = "Run 'terraform init' in the $name directory"
+        this.dependsOn("jsBundleProduction")
         this.environment("AWS_PROFILE", profile)
         val props = Properties()
         props.entries.forEach { environment(it.key.toString().trim('"', ' '), it.value.toString().trim('"', ' ')) }
@@ -205,8 +187,9 @@ fun env(name: String, profile: String) {
         this.args("init")
         this.workingDir = file("terraform/$name")
     }
-    tasks.create("deployWeb${name}", Exec::class.java) {
+    tasks.register("deployWeb${name}", Exec::class.java) {
         group = "deploy"
+        description = "Run 'terraform apply' in the $name directory"
         this.dependsOn("deployWeb${name}Init")
         this.environment("AWS_PROFILE", profile)
         val props = Properties()

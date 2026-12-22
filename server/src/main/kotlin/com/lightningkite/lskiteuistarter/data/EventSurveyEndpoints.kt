@@ -28,6 +28,7 @@ object EventSurveyEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo<User, EventSurveyResponse, Uuid>(
         auth = UserAuth.require(),
+        tableName = "EventSurveyResponse",
         permissions = {
             val adminOnly = if (auth.userRole() >= UserRole.Admin) Condition.Always else Condition.Never
             ModelPermissions(

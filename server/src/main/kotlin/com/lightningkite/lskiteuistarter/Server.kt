@@ -6,7 +6,7 @@ import com.lightningkite.lightningserver.cors.CorsSettings
 import com.lightningkite.lightningserver.definition.Runtime
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
 import com.lightningkite.lightningserver.files.FileSystemEndpoints
-import com.lightningkite.lightningserver.files.UploadEarlyEndpoint
+import com.lightningkite.lightningserver.files.GlobalUploadEndpoints
 import com.lightningkite.lightningserver.http.*
 import com.lightningkite.lightningserver.plainText
 import com.lightningkite.lightningserver.serialization.registerBasicMediaTypeCoders
@@ -25,8 +25,9 @@ import com.lightningkite.services.database.jsonfile.JsonFileDatabase
 import com.lightningkite.services.database.mongodb.MongoDatabase
 import com.lightningkite.services.email.EmailService
 import com.lightningkite.services.email.javasmtp.JavaSmtpEmailService
-import com.lightningkite.services.files.PublicFileSystem
-import com.lightningkite.services.files.s3.S3PublicFileSystem
+import com.lightningkite.services.files.ExternalFileSystem
+import com.lightningkite.services.otel.OtelTelemetryBackend
+import com.lightningkite.services.files.s3.S3ExternalFileSystem
 import com.lightningkite.services.notifications.NotificationService
 import com.lightningkite.services.notifications.fcm.FcmNotificationClient
 
@@ -39,7 +40,7 @@ object Server : ServerBuilder() {
     val notifications = setting("notifications", default = NotificationService.Settings("console"))
     val webUrl = setting("webUrl", "http://localhost:8080")
     val cors = setting("cors", CorsSettings())
-    val files = setting("files", PublicFileSystem.Settings())
+    val files = setting("files", ExternalFileSystem.Settings())
 
     init {
         install(CorsInterceptor(cors))
@@ -49,8 +50,9 @@ object Server : ServerBuilder() {
         JsonFileDatabase
         FcmNotificationClient
         JavaSmtpEmailService
-        S3PublicFileSystem
+        S3ExternalFileSystem
         DynamoDbCache
+        OtelTelemetryBackend
 
         AuthRequirement.isSuperUser = UserAuth.require { it.userRole() >= UserRole.Root }
     }
@@ -60,7 +62,7 @@ object Server : ServerBuilder() {
     val root = path.get bind HttpHandler {
         HttpResponse.plainText("Welcome to Lightning Server!")
     }
-    val uploadEarly = path.path("upload-early") module UploadEarlyEndpoint(
+    val uploadEarly = path.path("upload-early") module GlobalUploadEndpoints(
         files = files,
         database = database,
         fileScanner = Runtime.Constant(emptyList())

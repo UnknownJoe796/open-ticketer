@@ -17,6 +17,7 @@ object EventWithTicketsEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo<User, EventWithTickets, String>(
         auth = UserAuth.require(),
+        tableName = "EventWithTickets",
         permissions = {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
             val systemAdmin = if (isSystemAdmin) Condition.Always else Condition.Never
@@ -26,10 +27,10 @@ object EventWithTicketsEndpoints : ServerBuilder() {
                 Condition.Always
             } else {
                 val adminOrgIds = Server.memberships.info.table()
-                    .find(condition { (it.userId eq auth.id) and (it.role eq OrgRole.Admin) })
+                    .find((OrganizationMembership.userId eq auth.id) and (OrganizationMembership.role eq OrgRole.Admin))
                     .toList()
                     .map { it.organizationId }
-                condition<EventWithTickets> { it.organizationId inside adminOrgIds }
+                EventWithTickets.organizationId inside adminOrgIds
             }
 
             ModelPermissions(

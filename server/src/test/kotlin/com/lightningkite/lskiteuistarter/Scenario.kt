@@ -1,9 +1,12 @@
 package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.lightningserver.auth.Authentication
+import com.lightningkite.lightningserver.EngineApi
 import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.http.*
+import com.lightningkite.lightningserver.runtime.executeWithMetrics
 import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.test
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lightningserver.typed.ModelInfo
@@ -57,12 +60,12 @@ class Scenario(private val runner: TestRunner<Server>, val stripe: FakeStripe) {
     fun auth(user: User): Authentication<User> = with(runner) { UserAuth.testAuth(user) }
 
     suspend fun <T : HasId<ID>, ID : Comparable<ID>> save(info: ModelInfo<User, T, ID>, item: T): T {
-        with(runner) { info.table().insertOne(item) }
+        runner.execute { info.table().insertOne(item) }
         return item
     }
 
     suspend fun <T : HasId<ID>, ID : Comparable<ID>> all(info: ModelInfo<User, T, ID>): List<T> =
-        with(runner) { info.table().find(Condition.Always).toList() }
+        runner.execute { info.table().find(Condition.Always).toList() }
 
     suspend fun purchase(quantity: Int, session: String = "cs_1"): Purchase = save(
         Server.purchases.info, Purchase(
@@ -79,7 +82,7 @@ class Scenario(private val runner: TestRunner<Server>, val stripe: FakeStripe) {
     )
 
     suspend fun qr(purchase: Purchase): String = qr(purchase._id)
-    suspend fun qr(purchaseId: Uuid): String = with(runner) { generateQRData(purchaseId) }
+    suspend fun qr(purchaseId: Uuid): String = runner.execute { generateQRData(purchaseId) }
 
     val emails: List<Email> get() = with(runner) { (Server.email() as TestEmailService).sentEmails }
 
@@ -99,7 +102,8 @@ class Scenario(private val runner: TestRunner<Server>, val stripe: FakeStripe) {
         return webhook(FakeStripe.event(session))
     }
 
-    suspend fun syncStripe() = with(runner) { StripeSyncTask.syncTask.execute() }
+    @OptIn(EngineApi::class)
+    suspend fun syncStripe() = with(runner) { StripeSyncTask.syncTask.executeWithMetrics() }
 }
 
 fun scenario(body: suspend context(TestRunner<Server>) Scenario.() -> Unit) {

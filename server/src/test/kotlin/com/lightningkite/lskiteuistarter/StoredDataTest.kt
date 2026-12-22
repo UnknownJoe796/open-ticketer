@@ -4,6 +4,7 @@ import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.definition.secretBasis
 import com.lightningkite.lightningserver.encryption.SecretBasis
 import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.test
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lightningserver.typed.ModelInfo
@@ -42,7 +43,7 @@ class StoredDataTest {
 
     context(_: TestRunner<Server>)
     private suspend fun <T : HasId<ID>, ID : Comparable<ID>> only(info: ModelInfo<User, T, ID>): T =
-        info.table().find(Condition.Always).single()
+        execute { info.table().find(Condition.Always).single() }
 
     @Test
     fun everyTableIsReadable() = storedData {
@@ -71,7 +72,7 @@ class StoredDataTest {
 
     @Test
     fun storedStripeKeysStillDecrypt() = storedData {
-        assertEquals("sk_test_ball", only(Server.stripeConfig.info).options().apiKey)
+        assertEquals("sk_test_ball", only(Server.stripeConfig.info).let { execute { it.options() } }.apiKey)
     }
 
     @Test

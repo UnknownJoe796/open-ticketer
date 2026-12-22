@@ -35,6 +35,7 @@ object PurchaseEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo<User, Purchase, Uuid>(
         auth = UserAuth.require(),
+        tableName = "Purchase",
         permissions = {
             // System admins can do anything
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
@@ -82,7 +83,7 @@ object PurchaseEndpoints : ServerBuilder() {
         implementation = { _: Unit ->
             var sent = 0
             info.table(this).find(
-                condition = condition { it.emailSent.eq(false) }
+                condition = Purchase.emailSent.eq(false)
             ).collect {
                 try {
                     if(generateAndSendTicket(it)) {

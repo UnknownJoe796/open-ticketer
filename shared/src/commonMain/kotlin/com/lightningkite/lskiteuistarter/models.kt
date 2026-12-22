@@ -22,8 +22,7 @@ enum class AppPlatform {
     companion object
 }
 
-@GenerateDataClassPaths
-@Serializable
+@Queryable
 data class AppRelease(
     override val _id: Uuid = Uuid.random(),
     val version: String,
@@ -32,8 +31,7 @@ data class AppRelease(
     val requiredUpdate: Boolean,
 ) : HasId<Uuid>
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class User(
     override val _id: Uuid = Uuid.random(),
     val email: EmailAddress,
@@ -50,8 +48,7 @@ enum class UserRole {
     Root
 }
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class FcmToken(
     @MaxLength(160, 142) override val _id: String,
     @Index @References(User::class) val user: Uuid,
@@ -63,8 +60,7 @@ data class FcmToken(
 
 // by Claude - Open Ticketer models
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class Organization(
     override val _id: Uuid = Uuid.random(),
     val name: String,
@@ -73,8 +69,7 @@ data class Organization(
     val active: Boolean = true,
 ) : HasId<Uuid>
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class OrganizationMembership(
     override val _id: Uuid = Uuid.random(),
     @Index @References(User::class) val userId: Uuid,
@@ -89,8 +84,7 @@ enum class OrgRole {
     Admin,    // Can manage org, configure Stripe
 }
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class StripeConfig(
     override val _id: Uuid = Uuid.random(),
     @Index(unique = IndexUniqueness.Unique) @References(Organization::class) val organizationId: Uuid,
@@ -100,8 +94,7 @@ data class StripeConfig(
     val created: Instant = Clock.System.now(),
 ) : HasId<Uuid>
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class EventWithTickets(
     @Description("The Stripe product ID of the event")
     override val _id: String,
@@ -117,8 +110,7 @@ data class EventWithTickets(
     val soldOutUrl: String? = null,
 ): HasId<String>
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class Address(
     val name: String? = null,
     val line1: String,
@@ -130,8 +122,7 @@ data class Address(
 }
 
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class Purchase(
     override val _id: Uuid = Uuid.random(),
     @Index @References(EventWithTickets::class) val eventId: String,
@@ -149,8 +140,7 @@ data class Purchase(
     val created: Instant = Clock.System.now(),
 ) : HasId<Uuid>
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class EventSurveyResponse(
     override val _id: Uuid = Uuid.random(),
     @Index @References(EventWithTickets::class) val eventId: String,
@@ -162,8 +152,7 @@ data class EventSurveyResponse(
     val submittedAt: Instant = Clock.System.now(),
 ) : HasId<Uuid>
 
-@Serializable
-@GenerateDataClassPaths
+@Queryable
 data class TicketRedemption(
     override val _id: Uuid = Uuid.random(),
     @Index @References(EventWithTickets::class) val eventId: String,

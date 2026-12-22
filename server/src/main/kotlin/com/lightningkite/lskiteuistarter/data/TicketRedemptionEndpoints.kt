@@ -21,6 +21,7 @@ object TicketRedemptionEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo<User, TicketRedemption, Uuid>(
         auth = UserAuth.require(),
+        tableName = "TicketRedemption",
         permissions = {
             // System admins can do anything
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
@@ -60,9 +61,7 @@ object TicketRedemptionEndpoints : ServerBuilder() {
 
             // Check if user is a member of the purchase's organization
             val isMember = Server.memberships.info.table()
-                .find(condition {
-                    (it.organizationId eq purchase.organizationId) and (it.userId eq auth.id)
-                }).firstOrNull() != null
+                .find((OrganizationMembership.organizationId eq purchase.organizationId) and (OrganizationMembership.userId eq auth.id)).firstOrNull() != null
 
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
@@ -75,7 +74,7 @@ object TicketRedemptionEndpoints : ServerBuilder() {
 
             // Check how many have already been redeemed
             val existingRedemptions = Server.redemptions.info.table()
-                .find(condition { it.purchaseId eq purchase._id })
+                .find(TicketRedemption.purchaseId eq purchase._id)
                 .toList()
 
             val totalRedeemed = existingRedemptions.sumOf { it.quantityRedeemed }

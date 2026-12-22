@@ -18,6 +18,7 @@ object OrganizationEndpoints : ServerBuilder() {
     // by Claude - filter read permission by membership
     val info = Server.database.modelInfo<User, Organization, Uuid>(
         auth = UserAuth.require(),
+        tableName = "Organization",
         permissions = {
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
             val systemAdmin = if (isSystemAdmin) Condition.Always else Condition.Never
@@ -27,10 +28,10 @@ object OrganizationEndpoints : ServerBuilder() {
                 Condition.Always
             } else {
                 val memberOrgIds = Server.memberships.info.table()
-                    .find(condition { it.userId eq auth.id })
+                    .find(OrganizationMembership.userId eq auth.id)
                     .toList()
                     .map { it.organizationId }
-                condition<Organization> { it._id inside memberOrgIds }
+                Organization._id inside memberOrgIds
             }
 
             ModelPermissions(

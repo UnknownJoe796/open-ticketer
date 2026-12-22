@@ -61,7 +61,7 @@ suspend fun generateAndSendTicket(purchase: Purchase): Boolean {
 
     // Mark as sent and store QR data
     Server.purchases.info.table().replaceOne(
-        condition { it._id eq purchase._id },
+        Purchase._id eq purchase._id,
         purchase.copy(emailSent = true, qrCodeData = qrData)
     )
     return true

@@ -11,7 +11,7 @@ import com.lightningkite.lightningserver.typed.auth
 import com.lightningkite.lightningserver.typed.modelInfo
 import com.lightningkite.lskiteuistarter.*
 import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
-import com.lightningkite.services.data.EmailAddress
+import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.*
 import kotlinx.coroutines.flow.firstOrNull
 import kotlin.uuid.Uuid
@@ -20,6 +20,7 @@ object OrganizationMembershipEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo<User, OrganizationMembership, Uuid>(
         auth = UserAuth.require(),
+        tableName = "OrganizationMembership",
         permissions = {
             // System admins can do anything
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
@@ -45,11 +46,9 @@ object OrganizationMembershipEndpoints : ServerBuilder() {
         implementation = { input: AddMemberInput ->
             // Check if user is admin of the organization
             val isOrgAdmin = Server.memberships.info.table()
-                .find(condition {
-                    (it.organizationId eq input.organizationId) and
-                    (it.userId eq auth.id) and
-                    (it.role eq OrgRole.Admin)
-                }).firstOrNull() != null
+                .find((OrganizationMembership.organizationId eq input.organizationId) and
+                    (OrganizationMembership.userId eq auth.id) and
+                    (OrganizationMembership.role eq OrgRole.Admin)).firstOrNull() != null
 
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
@@ -59,15 +58,13 @@ object OrganizationMembershipEndpoints : ServerBuilder() {
 
             // Find user by email
             val targetUser = Server.users.info.table()
-                .find(condition { it.email eq EmailAddress(input.userEmail) })
+                .find(User.email eq input.userEmail.toEmailAddress())
                 .firstOrNull()
                 ?: throw IllegalArgumentException("User with email '${input.userEmail}' not found")
 
             // Check if membership already exists
             val existing = Server.memberships.info.table()
-                .find(condition {
-                    (it.organizationId eq input.organizationId) and (it.userId eq targetUser._id)
-                }).firstOrNull()
+                .find((OrganizationMembership.organizationId eq input.organizationId) and (OrganizationMembership.userId eq targetUser._id)).firstOrNull()
 
             if (existing != null) {
                 throw IllegalArgumentException("User is already a member of this organization")

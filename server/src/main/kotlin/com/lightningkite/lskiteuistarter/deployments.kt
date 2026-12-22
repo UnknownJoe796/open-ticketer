@@ -13,10 +13,11 @@ import com.lightningkite.services.LoggingSettings
 import com.lightningkite.services.cache.dynamodb.awsDynamoDb
 import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.database.mongodb.mongodbAtlasFree
-import com.lightningkite.services.email.javasmtp.awsSesDomain
+import com.lightningkite.services.email.javasmtp.awsSesDomainConfiguration
 import com.lightningkite.services.email.javasmtp.awsSesSmtp
 import com.lightningkite.services.files.s3.awsS3Bucket
-import com.lightningkite.services.otel.OpenTelemetrySettings
+import com.lightningkite.services.telemetry.TelemetryBackend
+import com.lightningkite.services.terraform.AwsVpc
 import com.lightningkite.services.terraform.TerraformProvider
 import com.lightningkite.services.terraform.TerraformProviderImport
 import com.lightningkite.services.terraform.byVariable
@@ -48,6 +49,8 @@ object IvieleagueEnv : TerraformAwsServerlessDomainBuilder<Server>(Server) {
 
     override val region = Region.US_WEST_2!!
 
+    override val applicationVpc: AwsVpc = AwsVpc.None
+
     override val secretsSource: SecretSource = AwsSecretSource("personal2", projectPrefix, region)
 
     override fun Server.settings() {
@@ -58,12 +61,11 @@ object IvieleagueEnv : TerraformAwsServerlessDomainBuilder<Server>(Server) {
 
         loggingSettings.direct(LoggingSettings())
         database.mongodbAtlasFree(orgId = "69a1f2aab520f69b87809ac0")
-        awsSesDomain("email",emergencyContact)
-        email.awsSesSmtp("email")
+        email.awsSesSmtp(awsSesDomainConfiguration("email", emergencyContact))
         files.awsS3Bucket(signedUrlDuration = 1.days)
         cache.awsDynamoDb()
         secretBasis.generated()
-        telemetrySettings.direct(OpenTelemetrySettings("console", batching = null))
+        telemetrySettings.direct(TelemetryBackend.Settings("console"))
         cors.direct(CorsSettings(
             limitToDomains = listOf("*"),
             limitToHeaders = listOf("*"),

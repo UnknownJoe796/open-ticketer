@@ -1,8 +1,9 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.serialization)
-    alias(libs.plugins.androidLibrary)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -11,26 +12,41 @@ version = "1.0-SNAPSHOT"
 
 kotlin {
     applyDefaultHierarchyTemplate()
-    androidTarget()
+    android {
+        namespace = "com.lightningkite.lskiteuistarter.shared"
+        compileSdk = 37
+        minSdk = 26
+        enableCoreLibraryDesugaring = true
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
     jvm()
-    js(IR) {
+    js {
         browser()
     }
-    iosX64()
-    iosArm64()
-    iosSimulatorArm64()
+    if (System.getProperty("os.name").contains("Mac", ignoreCase = true)) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
 
     sourceSets {
-        val commonMain by getting {
+        val commonMain = getByName("commonMain") {
             dependencies {
-                api(libs.lightningServer.core.shared)
-                api(libs.lightningServer.typed.shared)
-                api(libs.lightningServer.sessions.shared)
-                api(libs.lightningServer.files.shared)
-                api(libs.lightningServer.media.shared)
+                api(project.dependencies.platform(lk.stack.bom))
+                api(lk.lightningserver.core.shared)
+                api(lk.lightningserver.typed.shared)
+                api(lk.lightningserver.sessions.shared)
+                api(lk.lightningserver.files.shared)
+                api(lk.lightningserver.media.shared)
             }
             kotlin {
                 srcDir(file("build/generated/ksp/common/commonMain/kotlin"))
+            }
+        }
+        val commonTest = getByName("commonTest") {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
     }
@@ -42,25 +58,13 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugarJdkLibs)
     configurations.filter { it.name.startsWith("ksp") && it.name != "ksp" }.forEach {
-        add(it.name, libs.services.database.processor)
+        add(it.name, lk.services.database.processor)
     }
 }
 
-
-android {
-    namespace = "com.lightningkite.lskiteuistarter.shared"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 26
-    }
-    compileOptions {
-        isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    dependencies {
-        coreLibraryDesugaring(libs.desugarJdkLibs)
-    }
-}
+// commonMain compiles the database processor's shared output (written by kspCommonMainKotlinMetadata alone) as plain
+// source, so every other KSP run and compile must wait for it.
+tasks.matching { (it.name.startsWith("ksp") || it.name.startsWith("compile")) && it.name != "kspCommonMainKotlinMetadata" }
+    .configureEach { dependsOn("kspCommonMainKotlinMetadata") }

@@ -25,6 +25,7 @@ object StripeConfigEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo<User, StripeConfig, Uuid>(
         auth = UserAuth.require(),
+        tableName = "StripeConfig",
         permissions = {
             // System admins can do anything
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
@@ -54,11 +55,9 @@ object StripeConfigEndpoints : ServerBuilder() {
         implementation = { input: SetStripeKeyInput ->
             // Check if user is admin of the organization
             val isOrgAdmin = Server.memberships.info.table()
-                .find(condition {
-                    (it.organizationId eq input.organizationId) and
-                    (it.userId eq auth.id) and
-                    (it.role eq OrgRole.Admin)
-                }).firstOrNull() != null
+                .find((OrganizationMembership.organizationId eq input.organizationId) and
+                    (OrganizationMembership.userId eq auth.id) and
+                    (OrganizationMembership.role eq OrgRole.Admin)).firstOrNull() != null
 
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
@@ -73,12 +72,12 @@ object StripeConfigEndpoints : ServerBuilder() {
 
             // Check if config already exists for this organization
             val existing = Server.stripeConfig.info.table()
-                .find(condition { it.organizationId eq input.organizationId }).firstOrNull()
+                .find(StripeConfig.organizationId eq input.organizationId).firstOrNull()
 
             if (existing != null) {
                 // Update existing config
                 Server.stripeConfig.info.table().replaceOne(
-                    condition { it._id eq existing._id },
+                    StripeConfig._id eq existing._id,
                     existing.copy(encryptedApiKey = encryptedKey, webhookSecret = input.webhookSecret)
                 )
                 StripeConfigPublic(
@@ -114,9 +113,7 @@ object StripeConfigEndpoints : ServerBuilder() {
         implementation = { organizationId: Uuid ->
             // Check if user is member of the organization
             val isMember = Server.memberships.info.table()
-                .find(condition {
-                    (it.organizationId eq organizationId) and (it.userId eq auth.id)
-                }).firstOrNull() != null
+                .find((OrganizationMembership.organizationId eq organizationId) and (OrganizationMembership.userId eq auth.id)).firstOrNull() != null
 
             val isSystemAdmin = auth.userRole() >= UserRole.Admin
 
@@ -125,7 +122,7 @@ object StripeConfigEndpoints : ServerBuilder() {
             }
 
             val config = Server.stripeConfig.info.table()
-                .find(condition { it.organizationId eq organizationId })
+                .find(StripeConfig.organizationId eq organizationId)
                 .firstOrNull() ?: throw NoSuchElementException("No Stripe config found for organization")
 
             StripeConfigPublic(

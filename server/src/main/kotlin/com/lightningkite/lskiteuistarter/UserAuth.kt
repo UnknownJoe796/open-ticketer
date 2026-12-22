@@ -39,7 +39,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
     override suspend fun fetchByProperty(property: String, value: String): User? = when (property) {
         "email" -> UserEndpoints.info.table()
             .run {
-                findOne(condition { it.email eq value.toEmailAddress() })
+                findOne(User.email eq value.toEmailAddress())
                     ?: insertOne(User(email = value.toEmailAddress()))
             }
 
@@ -80,7 +80,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
             pin = pins,
             email = Server.email,
             emailTemplate = { to, pin ->
-                val name = Server.users.info.table().findOne(condition { it.email eq to.toEmailAddress() })?.name
+                val name = Server.users.info.table().findOne(User.email eq to)?.name
                 Email(
                     subject = "Log In Code",
                     to = listOf(EmailAddressWithName(to)),
@@ -135,6 +135,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
     class SessionEndpoints : AuthEndpoints<User, Uuid>(
         principal = UserAuth,
         database = Server.database,
+        cache = Server.cache,
     ) {
         context(server: ServerRuntime)
         override suspend fun requiredProofStrengthFor(subject: User): Int {
