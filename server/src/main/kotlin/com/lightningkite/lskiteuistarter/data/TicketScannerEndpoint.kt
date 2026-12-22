@@ -8,6 +8,7 @@ import com.lightningkite.lightningserver.http.post
 import com.lightningkite.lightningserver.typed.ApiHttpHandler
 import com.lightningkite.lightningserver.typed.auth
 import com.lightningkite.lskiteuistarter.*
+import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
 import com.lightningkite.lskiteuistarter.utils.verifyQRSignature
 import com.lightningkite.services.database.*
 import kotlinx.coroutines.flow.firstOrNull
@@ -40,7 +41,9 @@ object TicketScannerEndpoint : ServerBuilder() {
             val isMember = Server.memberships.info.table()
                 .find((OrganizationMembership.organizationId eq purchase.organizationId) and (OrganizationMembership.userId eq auth.id)).firstOrNull() != null
 
-            if (!isMember) {
+            val isSystemAdmin = auth.userRole() >= UserRole.Admin
+
+            if (!isMember && !isSystemAdmin) {
                 return@ApiHttpHandler VerifyQRResult(
                     valid = false,
                     message = "Not authorized to scan tickets for this organization"
@@ -64,6 +67,7 @@ object TicketScannerEndpoint : ServerBuilder() {
                 },
                 purchase = purchase,
                 redemptions = redemptions,
+                eventName = Server.events.info.table().get(purchase.eventId)?.name,
                 remainingQuantity = remaining
             )
         }

@@ -27,7 +27,6 @@ class ScannerPage(val organizationId: Uuid) : Page {
 
     override fun ElementWriter.CanAddTheme.render() {
         val scanResult = Signal<VerifyQRResult?>(null)
-        val eventName = Signal("") // looked-up event name
         val qrInput = Signal("")
         val errorMessage = Signal<String?>(null)
         val isLoading = Signal(false)
@@ -51,17 +50,8 @@ class ScannerPage(val organizationId: Uuid) : Page {
             AppScope.launch {
                 try {
                     val session = currentSession.await() ?: throw Exception("Not logged in")
-                    val result = session.api.ticketScannerEndpoint
+                    scanResult.value = session.api.ticketScannerEndpoint
                         .verifyQRCode(VerifyQRInput(qrData = qrData))
-                    scanResult.value = result
-                    val purchase = result.purchase
-                    if (purchase != null) {
-                        eventName.value = try {
-                            session.api.eventWithTickets.detail(purchase.eventId).name
-                        } catch (_: Exception) {
-                            "Unknown Event"
-                        }
-                    }
                 } catch (e: Exception) {
                     errorMessage.value = e.message ?: "Failed to verify ticket"
                 } finally {
@@ -157,7 +147,7 @@ class ScannerPage(val organizationId: Uuid) : Page {
 
                         row {
                             bold.text("Event:")
-                            expanding.text { ::content { eventName() } }
+                            expanding.text { ::content { scanResult()?.eventName ?: "Unknown Event" } }
                         }
                         row {
                             bold.text("Customer:")

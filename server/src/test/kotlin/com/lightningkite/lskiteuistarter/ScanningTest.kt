@@ -116,4 +116,14 @@ class ScanningTest {
     fun systemAdminsCanRedeemAnywhere() = scenario {
         assertTrue(redeem(systemAdmin, qr(purchase(quantity = 1)), 1).success)
     }
+
+    @Test
+    fun systemAdminsCanVerifyAnywhere() = scenario {
+        assertTrue(verify(systemAdmin, qr(purchase(quantity = 1))).valid)
+    }
+
+    @Test
+    fun scannersSeeWhichEventATicketIsFor() = scenario {
+        assertEquals("Spring Ball", verify(scanner, qr(purchase(quantity = 1))).eventName)
+    }
 }

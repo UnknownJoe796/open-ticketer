@@ -43,6 +43,7 @@ data class VerifyQRResult(
     val message: String,
     val purchase: Purchase? = null,
     val redemptions: List<TicketRedemption> = emptyList(),
+    val eventName: String? = null,
     val remainingQuantity: Int = 0
 )
 
