@@ -21,12 +21,12 @@ object StripeSyncTask : ServerBuilder() {
         Server.stripeConfig.info.table().find(Condition.Always).toList().forEach { config ->
             try {
                 val startedAt = Clock.System.now()
-                val params = SessionListParams.builder().setLimit(100)
-                config.lastSyncedAt?.let {
-                    // Buyers have up to 24 hours to finish a checkout, and Stripe filters by when it was opened.
-                    val since = it - 24.hours
-                    params.setCreated(SessionListParams.Created.builder().setGte(since.epochSeconds).build())
-                }
+                // Sales from before Stripe was connected are not ours to email.  Buyers have up to 24 hours to finish
+                // a checkout, and Stripe filters by when it was opened.
+                val since = (config.lastSyncedAt ?: config.created) - 24.hours
+                val params = SessionListParams.builder()
+                    .setLimit(100)
+                    .setCreated(SessionListParams.Created.builder().setGte(since.epochSeconds).build())
 
                 var allRecorded = true
                 for (session in Session.list(params.build(), config.options()).autoPagingIterable()) {
