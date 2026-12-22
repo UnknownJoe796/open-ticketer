@@ -91,6 +91,7 @@ object StripeWebhookEndpoint : ServerBuilder() {
                 config.recordPurchase(session)
                 return
             } catch (e: Exception) {
+                println("Could not record session ${session.id} for organization ${config.organizationId}: ${e.message}")
                 problem = e
             }
         }
@@ -98,7 +99,7 @@ object StripeWebhookEndpoint : ServerBuilder() {
     }
 }
 
-/** The checkout lacks something a purchase needs.  Completed checkouts never change, so trying again cannot help. */
+/** The checkout can't become a purchase of this organization, and trying again cannot help. */
 class UnrecordableCheckoutException(message: String) : Exception(message)
 
 /** Saves a completed checkout as a purchase, which emails the tickets.  Does nothing if it is already saved. */

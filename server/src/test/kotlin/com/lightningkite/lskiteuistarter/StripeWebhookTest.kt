@@ -87,18 +87,37 @@ class StripeWebhookTest {
 
     @Test
     fun syncWaitsForBankPayments() = scenario {
-        syncStripe()
-        val before = all(Server.stripeConfig.info).single().lastSyncedAt!!
-        val pending = CheckoutSession("cs_1", listOf(LineItem("price_single", 1)), paymentStatus = "unpaid")
+        val config = all(Server.stripeConfig.info).single()
+        val fiveDaysAgo = Clock.System.now() - 5.days
+        val pending = CheckoutSession("cs_1", listOf(LineItem("price_single", 1)), paymentStatus = "unpaid", created = fiveDaysAgo.epochSeconds)
         stripe.sessions += pending
+        Server.stripeConfig.rest.modify.test(config._id, auth(systemAdmin), Modification { it.lastSyncedAt assign fiveDaysAgo })
+        repeat(2) { syncStripe() }
+        assertTrue(all(Server.purchases.info).isEmpty())
+
+        stripe.refusals["/v1/checkout/sessions/cs_1"] = "Try again later"
+        syncStripe()
+        stripe.refusals.clear()
+        stripe.sessions[0] = pending.copy(paymentStatus = "paid")
+        repeat(2) { syncStripe() }
+        assertEquals(1, all(Server.purchases.info).size)
+        assertEquals(1, emails.size)
+        assertTrue(all(Server.stripeConfig.info).single().awaitingPayment.isEmpty())
+    }
+
+    @Test
+    fun aDeletedPurchaseStaysDeletedWhileABankPaymentIsPending() = scenario {
+        val config = all(Server.stripeConfig.info).single()
+        val fiveDaysAgo = Clock.System.now() - 5.days
+        Server.stripeConfig.rest.modify.test(config._id, auth(systemAdmin), Modification { it.lastSyncedAt assign fiveDaysAgo })
+        stripe.sessions += CheckoutSession("cs_pending", listOf(LineItem("price_single", 1)), paymentStatus = "unpaid")
+        stripe.sessions += CheckoutSession("cs_refunded", listOf(LineItem("price_single", 1)), created = fiveDaysAgo.epochSeconds)
+        syncStripe()
+        val refunded = all(Server.purchases.info).single()
+        Server.purchases.rest.deleteItem.test(refunded._id, auth(systemAdmin), Unit)
         syncStripe()
         assertTrue(all(Server.purchases.info).isEmpty())
-        assertEquals(before, all(Server.stripeConfig.info).single().lastSyncedAt)
-
-        stripe.sessions[0] = pending.copy(paymentStatus = "paid")
-        syncStripe()
-        assertEquals(1, all(Server.purchases.info).size)
-        assertTrue(all(Server.stripeConfig.info).single().lastSyncedAt!! > before)
+        assertEquals(1, emails.size)
     }
 
     @Test
@@ -108,7 +127,7 @@ class StripeWebhookTest {
         Server.stripeConfig.rest.modify.test(config._id, auth(systemAdmin), Modification { it.lastSyncedAt assign monthAgo })
         stripe.sessions += CheckoutSession("cs_1", listOf(LineItem("price_single", 1)), paymentStatus = "unpaid", created = (Clock.System.now() - 15.days).epochSeconds)
         syncStripe()
-        assertTrue(all(Server.stripeConfig.info).single().lastSyncedAt!! > monthAgo)
+        assertTrue(all(Server.stripeConfig.info).single().awaitingPayment.isEmpty())
     }
 
     @Test

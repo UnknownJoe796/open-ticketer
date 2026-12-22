@@ -91,6 +91,8 @@ data class StripeConfig(
     @MaxLength(500) val encryptedApiKey: String,
     val webhookSecret: String,
     val lastSyncedAt: Instant? = null,
+    @Description("When each checkout whose bank payment hasn't arrived was opened, by session ID")
+    val awaitingPayment: Map<String, Instant> = emptyMap(),
     val created: Instant = Clock.System.now(),
 ) : HasId<Uuid>
 
