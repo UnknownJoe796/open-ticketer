@@ -12,6 +12,7 @@ import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.field
 import com.lightningkite.lskiteuistarter.sdk.currentSession
 import com.lightningkite.lskiteuistarter.sdk.currentSessionNotNull
+import com.lightningkite.lskiteuistarter.sdk.selectedApi
 import com.lightningkite.reactive.context.await
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
@@ -62,7 +63,7 @@ class EventsListPage(val organizationId: Uuid) : Page {
                 colOfExpensive(events) { event ->
                     card.col {
                         bold.text(event.name)
-                        subtext("Product ID: ${event._id}")
+                        subtext { ::content { "Link to buy: ${selectedApi().http}/buy?event=${event._id}&quantity=1" } }
                         separator()
                         text("Ticket limit: ${if (event.ticketLimit == Int.MAX_VALUE) "Unlimited" else event.ticketLimit.toString()}")
                     }
@@ -133,7 +134,9 @@ class CreateEventPage(val organizationId: Uuid) : Page {
                         if (productId.isBlank() || eventName.isBlank())
                             throw PlainTextException("Please enter both a Stripe product ID and an event name.")
 
-                        val limit = ticketLimit.value.trim().toIntOrNull() ?: Int.MAX_VALUE
+                        val limitText = ticketLimit.value.trim()
+                        val limit = if (limitText.isEmpty()) Int.MAX_VALUE else limitText.toIntOrNull()?.takeIf { it >= 0 }
+                            ?: throw PlainTextException("The ticket limit must be a whole number, or blank for unlimited.")
                         val session = currentSession.await() ?: throw PlainTextException("Not logged in")
 
                         session.eventWithTickets.insert(
@@ -154,7 +157,7 @@ class CreateEventPage(val organizationId: Uuid) : Page {
                     text("1. Create a product in your Stripe dashboard")
                     text("2. Add prices to the product (set metadata key 'ticket_count' for bundle prices)")
                     text("3. Copy the product ID (starts with prod_) and paste it above")
-                    text("4. Share the checkout URL: /buy?event={productId}&quantity=N")
+                    text("4. Share the link shown on the event, with the quantity the buyer wants")
                 }
             }
         }

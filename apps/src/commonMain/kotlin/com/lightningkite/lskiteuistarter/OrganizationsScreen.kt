@@ -15,6 +15,7 @@ import com.lightningkite.lskiteuistarter.data.AddMemberInput
 import com.lightningkite.lskiteuistarter.data.SetStripeKeyInput
 import com.lightningkite.lskiteuistarter.sdk.currentSession
 import com.lightningkite.lskiteuistarter.sdk.currentSessionNotNull
+import com.lightningkite.lskiteuistarter.sdk.selectedApi
 import com.lightningkite.reactive.context.await
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
@@ -369,7 +370,7 @@ class StripeConfigPage(val organizationId: Uuid) : Page {
                     text("2. Go to Developers > API keys")
                     text("3. Copy your Secret key (starts with sk_)")
                     text("4. Go to Developers > Webhooks")
-                    text("5. Create an endpoint pointing to your server")
+                    text { ::content { "5. Create an endpoint for the event checkout.session.completed with the URL ${selectedApi().http}/webhooks/stripe" } }
                     text("6. Copy the webhook signing secret (starts with whsec_)")
                 }
             }
